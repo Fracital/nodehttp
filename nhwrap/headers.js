@@ -6,31 +6,45 @@
 class Headers {
 	/**
 	* Creates headers
-	* @param {Object|Headers} [headers] - Pre-existing headers that will be parsed
+	* @param {Object|Headers} [data] - Pre-existing headers that will be parsed
 	*/
 	constructor(data = {}){
-		this.data = data;
+		this.data = {};
+
+		if(data instanceof Headers){
+			for(const [ header, values ] of data.entriesAll()){
+				this.data[header] = values.slice();
+			}
+		}else if(data && typeof data === 'object'){
+			for(const key of Object.keys(data)){
+				const value = data[key];
+				if(value === undefined)continue;
+				this.data[this.normal_header(key)] = this.normal_value(value);
+			}
+		}
 	}
 	/**
 	* Retrieves a header
 	* @param {String} header
-	* @returns {String}
+	* @returns {String|null}
 	*/
 	get(header){
-		if(!this.has(header))return null;
-		
-		return [].concat(this.data[this.normal_header(header)]).join(', ');
+		const key = this.normal_header(header);
+		if(!this.has(key))return null;
+
+		return [].concat(this.data[key]).join(', ');
 	}
 	/**
 	* Retrieves header values (by set or append)
 	* @see https://github.com/whatwg/fetch/issues/973
 	* @param {String} header
-	* @returns {Array}
+	* @returns {Array|null}
 	*/
 	getAll(header){
-		if(!this.has(header))return null;
-		
-		return [].concat(this.data[this.normal_header(header)]);
+		const key = this.normal_header(header);
+		if(!this.has(key))return null;
+
+		return [].concat(this.data[key]);
 	}
 	/**
 	* Determines if specified key exists or not
@@ -38,7 +52,7 @@ class Headers {
 	* @returns {Boolean}
 	*/
 	has(header){
-		return this.data.hasOwnProperty(this.normal_header(header));
+		return Object.prototype.hasOwnProperty.call(this.data, this.normal_header(header));
 	}
 	/**
 	* Removes specified header
@@ -51,57 +65,63 @@ class Headers {
 	/**
 	* Sets or updates a header
 	* @param {String} header
-	* @param {String} value
+	* @param {String|Array} value
 	*/
 	set(header, value){
-		if(Array.isArray(value))value.forEach(data => this.append(header, data));
-		else this.data[this.normal_header(header)] = this.normal_value(value);
+		const key = this.normal_header(header);
+		this.data[key] = this.normal_value(value);
 	}
 	/**
 	* Sets or appends to a header
 	* @param {String} header
-	* @param {String} value
+	* @param {String|Array} value
 	*/
 	append(header, value){
-		value = this.normal_value(value);
-		
-		if(!this.has(header))return this.set(header, value);
-		
-		this.data[header = this.normal_header(header)] = [].concat(this.data[header], this.normal_value(value));
+		const key = this.normal_header(header);
+		const normalized = this.normal_value(value);
+
+		if(!this.has(key)){
+			this.data[key] = normalized;
+			return;
+		}
+
+		this.data[key] = [].concat(this.data[key], normalized);
 	}
 	/**
 	* Executes a function provided once per pair
-	* @param {String} callback
-	* @param {Object} thisArg
+	* @param {Function} callback
+	* @param {Object} [thisArg]
 	*/
 	forEach(callback, thisArg){
-		for(var [ header, value ] of this.keys())callback.call(thisArg || this, this.get(header), header, this);
+		for(const header of this.keys()){
+			callback.call(thisArg || this, this.get(header), header, this);
+		}
 	}
 	* keys(){
-		for(var prop in this.data)yield prop;
+		for(const prop of Object.keys(this.data))yield prop;
 	}
 	* entries(){
-		for(var header of this.keys())yield [ header, this.get(header) ];
+		for(const header of this.keys())yield [ header, this.get(header) ];
 	}
 	* entriesAll(){
-		for(var header of this.keys())yield [ header, this.getAll(header) ];
+		for(const header of this.keys())yield [ header, this.getAll(header) ];
 	}
 	* values(){
-		for(var header of this.keys())yield this.get(header);
+		for(const header of this.keys())yield this.get(header);
 	}
 	[Symbol.iterator](){
 		return this.entries();
 	}
 	normal_header(header){
-		if(typeof header != 'string')throw new TypeError('`header` must be a string');
-		
+		if(typeof header !== 'string')throw new TypeError('`header` must be a string');
+
 		return header.toLowerCase();
 	}
 	normal_value(value){
-		if(Array.isArray(value))return value.map(this.normal_value);
-		
-		return value; // [...value.toString().trim()].filter(x => x.charCodeAt()).join('');
+		if(Array.isArray(value))return value.map(val => this.normal_value(val));
+
+		return value;
 	}
-};
+}
 
 module.exports = Headers;
