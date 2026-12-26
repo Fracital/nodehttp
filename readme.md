@@ -1,36 +1,124 @@
-# NODEHTTP
-## Lightweight express alternative with similar syntax and usage.
+# nodehttp
 
-|||
-| --- | --- |
-| <a href="https://www.npmjs.com/package/sys-nodehttp">![Download](https://img.shields.io/npm/dw/sys-nodehttp?style=for-the-badge)</a> | [API](./api.md) |
+Lightweight Express alternative for Node.js with custom and native HTTP/HTTPS
+servers, middleware, static and template serving, and bundled WebSockets.
 
-# ⚠ THIS PAGE IS UNDER MAINTENANCE, SOME DETAILS MAY BE INCOMPLETE/INACCURATE ⚠
+| Package | Docs | Source |
+| --- | --- | --- |
+| [sys-nodehttp on npm](https://www.npmjs.com/package/sys-nodehttp) | [API reference](./api.md) | [Fracital/nodehttp](https://github.com/Fracital/nodehttp) |
 
-### Installation:
+## Features
+
+- Express-style routing (`get`, `post`, `use`, `all`, `ws`, and all 35 HTTP/WebDAV methods in `reader.js`).
+- Two server modes: a custom HTTP/1.0 and HTTP/1.1 parser on `net`/`tls` (`native: false`, default) or Node's built-in `http`/`https` modules (`native: true`).
+- Built-in WebSocket route handling via `server.ws(...)`, backed by the bundled stack in `lib/`.
+- Static file serving (`nodehttp.static`) with MIME lookup, ETag, `last-modified`, `max-age`, dotfile rules, and streaming compression (`gzip`, `deflate`, `br`).
+- Executable templates (`<?js ... ?>` and `<?= ... ?>`) for `.php` and `.jhtml` files by default.
+- Directory listings via `nodehttp.listing(folder)`.
+- Case-insensitive `Headers`, `CookieStore`, GMT date helpers (`nodehttp.date`), and `nodehttp.fetch` (`node-fetch`).
+
+## Installation
 
 ```sh
 npm i sys-nodehttp
 ```
 
-### Usage:
+## Quick start
 
 ```js
-var path = require('path'),
-	nodehttp = require('sys-nodehttp'),
-	server = new nodehttp.Server({
-		port: process.env.PORT || 8080,
-		address: '0.0.0.0',
-	});
+const path = require('path');
+const nodehttp = require('sys-nodehttp');
+
+const server = new nodehttp.Server({
+	port: process.env.PORT || 8080,
+	address: '0.0.0.0',
+	log: true,
+});
 
 server.get('/api', (req, res) => {
 	res.send('Hello world!');
 });
 
 server.post('/api', (req, res) => {
-	// req.body is an object
-	console.log('Recieved POST with body:', req.body);
+	// req.body is parsed for text/plain, application/json,
+	// and application/x-www-form-urlencoded.
+	res.json({ received: req.body });
 });
 
 server.use(nodehttp.static(path.join(__dirname, 'public')));
 ```
+
+## WebSockets
+
+Register a WebSocket route with `server.ws(path, callback)`. The callback
+receives a wrapped request object with `send()`, `close()`, and event emitter
+methods for `message` (a `Buffer`), `close`, `drain`, `pause`, and `resume`.
+
+```js
+server.ws('/ws', ws => {
+	ws.on('message', data => {
+		ws.send('echo: ' + data.toString());
+	});
+
+	ws.on('close', () => {
+		console.log('client disconnected');
+	});
+});
+```
+
+For lower-level control (origins, subprotocols, broadcasting, or client
+connections), require `./lib/websocket` directly. See [api.md](./api.md) for the
+full class list.
+
+## Static files and templates
+
+`nodehttp.static(root, options)` serves files from `root` and executes files
+whose extensions match `options.execute` (default `['.php', '.jhtml']`).
+
+```js
+server.use(
+	nodehttp.static(path.join(__dirname, 'public'), {
+		index: ['index.html', 'index.php'],
+		execute: ['.php', '.jhtml'],
+		etag: true,
+		max_age: 31536000,
+		dot_files: 'ignore',
+	})
+);
+
+server.use('/files', nodehttp.listing(path.join(__dirname, 'files')));
+```
+
+Inside a template file, `<?js ... ?>` runs async JavaScript and `<?= ... ?>`
+writes the expression result:
+
+```html
+<h1>Request path: <?= req.url.pathname ?></h1>
+<?js
+echo('<p>Server port: ' + server.config.port + '</p>');
+?>
+```
+
+## Custom vs native server mode
+
+`new nodehttp.Server(config)` defaults to `native: false`:
+
+- **`native: false` (default):** runs directly on Node `net` or `tls` sockets
+  using `reader.read_request` and `Response`. Applies `config.keep_alive`
+  (`timeout: 8000` ms, `requests: 75`).
+- **`native: true`:** wraps Node's `http` or `https` server via
+  `NativeResponseInterface` and `HTTPNativeRequest.read_data` (10 MB body cap).
+
+```js
+const nativeServer = new nodehttp.Server({
+	port: 8080,
+	native: true,
+});
+```
+
+See [api.md](./api.md) for every export, option, method, and 1.9.0 behavior
+note.
+
+## License
+
+GPL-3.0

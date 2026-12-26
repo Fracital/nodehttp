@@ -1,0 +1,179 @@
+# Publish sys-nodehttp to npm as a tagged release or a nightly from main.
+#
+# Release: push a tag like v1.9.0. The tag without the leading v must match
+# package.json version, and it publishes under the latest dist-tag.
+#
+# Nightly: runs daily at 06:17 UTC and on manual dispatch, from main only.
+# Version format: <base>-nightly.<YYYYMMDDHHMM>.g<shortsha>, published under
+# the nightly dist-tag. package.json is updated only in the runner workspace
+# before publish. Each commit is published at most once.
+#
+# Both modes live in one workflow because an npm Trusted Publisher binds one
+# workflow file per package.
+#
+# First publish is manual: npmjs.com requires the package record to exist
+# before configuring Trusted Publishing. Run `npm publish --access public`
+# once locally as the package owner.
+#
+# npm Trusted Publisher settings for sys-nodehttp:
+#   Organization / user: Fracital
+#   Repository:          nodehttp
+#   Workflow filename:   release.yml
+#
+# Publishing uses OIDC Trusted Publishing via id-token: write with no npm
+# token secret stored in GitHub Actions.
+#
+# GitHub disables scheduled workflows after 60 days without a commit; re-enable
+# it in the Actions tab if needed.
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.event_name == 'push' && github.ref || 'nightly' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      channel: ${{ steps.version.outputs.channel }}
+      publish: ${{ steps.fresh.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Determine version and channel
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          pkg_version="$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json','utf8')).version)")"
+          if [ "$EVENT" = push ]; then
+            version="${REF_NAME#v}"
+            if [ "$pkg_version" != "$version" ]; then
+              echo "::error::tag v$version does not match package.json version $pkg_version"
+              exit 1
+            fi
+            channel=latest
+          else
+            if [ "$REF" != refs/heads/main ]; then
+              echo "::error::nightlies are built from main, not $REF"
+              exit 1
+            fi
+            base_version="${pkg_version%%-*}"
+            at="$(date -u +%Y%m%d%H%M)"
+            commit="g$(git rev-parse --short=7 HEAD)"
+            version="${base_version}-nightly.${at}.${commit}"
+            channel=nightly
+            echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+          echo "channel=$channel" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Check if already published
+        id: fresh
+        env:
+          CHANNEL: ${{ steps.version.outputs.channel }}
+          COMMIT: ${{ steps.version.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANNEL" = latest ]; then
+            echo "publish=true" | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! versions="$(npm view sys-nodehttp versions --json 2>&1)"; then
+            grep -q E404 <<<"$versions" || { echo "$versions"; exit 1; }
+            versions=""
+          fi
+          if grep -q "\.$COMMIT\"" <<<"$versions"; then
+            echo "::notice::$COMMIT is published already"
+            echo "publish=false" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    name: publish to npm
+    needs: gate
+    if: needs.gate.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      CHANNEL: ${{ needs.gate.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Upgrade npm for OIDC trusted publishing
+        run: npm install -g npm@11
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Set nightly version
+        if: needs.gate.outputs.channel == 'nightly'
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            pkg.version = process.env.VERSION;
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          '
+
+      - name: Smoke import
+        run: node -e "require('./index.js'); console.log('ok')"
+
+      - name: Run tests
+        run: |
+          shopt -s nullglob
+          tests=(test/*.test.js)
+          if [ "${#tests[@]}" -gt 0 ]; then
+            node --test "${tests[@]}"
+          else
+            echo "No test/*.test.js files found; skipping test run."
+          fi
+
+      - name: Publish package
+        run: |
+          set -euo pipefail
+          if npm view "sys-nodehttp@${VERSION}" version >/dev/null 2>&1; then
+            echo "sys-nodehttp@${VERSION} is already published, skipping"
+            exit 0
+          fi
+          npm publish --provenance --access public --tag "$CHANNEL"

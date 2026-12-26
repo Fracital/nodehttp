@@ -5,12 +5,12 @@
 	"main": "index.js",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/sysce/nodehttp.git"
+		"url": "git+https://github.com/Fracital/nodehttp.git"
 	},
 	"bugs": {
-		"url": "https://github.com/sysce/nodehttp/issues"
+		"url": "https://github.com/Fracital/nodehttp/issues"
 	},
-	"homepage": "https://github.com/sysce/nodehttp#readme",
+	"homepage": "https://github.com/Fracital/nodehttp#readme",
 	"keywords": [
 		"webserver",
 		"express",
@@ -18,8 +18,14 @@
 		"https",
 		"nodehttp"
 	],
-	"author": "systemya",
+	"author": "David Reed <reedswork@proton.me>",
 	"license": "GPL-3.0",
+	"engines": {
+		"node": ">=20"
+	},
+	"scripts": {
+		"test": "node --test test/*.test.js"
+	},
 	"dependencies": {
 		"node-fetch": "^2.6.1"
 	}

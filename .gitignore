@@ -1,4 +1,9 @@
-api/node_modules
-api/package-lock.json
-node_modules
+node_modules/
+api/node_modules/
 package-lock.json
+api/package-lock.json
+.DS_Store
+*.log
+npm-debug.log*
+.env
+.env.*
