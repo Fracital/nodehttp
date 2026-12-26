@@ -1,7 +1,7 @@
 # nodehttp API reference
 
-Complete reference for `sys-nodehttp` version `1.9.0`. Every signature, default,
-and quirk below reflects the actual source files on disk.
+Complete reference for `sys-nodehttp` version `1.9.1`. Every signature and
+default below reflects the actual source files on disk.
 
 ## Module exports (`index.js`)
 
@@ -13,7 +13,7 @@ and quirk below reflects the actual source files on disk.
 | `Server` | class | HTTP/HTTPS server extending `Router` |
 | `wrap` | object | Wrapper map: `{ nodehttp, express }` |
 | `date` | object | Re-export of `./nhwrap/date` |
-| `fetch` | function | Re-export of `node-fetch` (`^2.6.1`) |
+| `fetch` | function | `globalThis.fetch` on Node 20+, falling back to `node-fetch` (`^2.6.1`) |
 | `listing` | function | Re-export of `nhwrap.listing` |
 | `static` | function | Re-export of `nhwrap.static` |
 
@@ -43,7 +43,7 @@ new Request(server, data)
 | `server` | `Server` | Owning server instance |
 | `method` | `string` | HTTP method (e.g. `'GET'`, `'POST'`) |
 | `version` | `number` | HTTP version (`1` or `1.1`) |
-| `protocol` | `string` | `'https:'` when `data.encrypted` is truthy, otherwise `'http'` (no colon in 1.9.0) |
+| `protocol` | `string` | `'https:'` when `data.encrypted` is truthy, otherwise `'http:'` |
 | `secure` | `boolean` | `true` when `this.protocol == 'https:'` |
 | `ip` | `string` | `data.remoteAddress` |
 | `connection` | `string \| undefined` | Set to `this.headers.connection` when `this.version == 1.1` |
@@ -53,11 +53,8 @@ new Request(server, data)
 
 `forwarded` fields:
 
-- `host`: `headers['host'] || 'unknown'`, overridden by `headers['x-forwarded-host']`.
-- `ips`: parsed from `headers['x-forwarded-for'].split(', ')`, with `cf-connecting-ip` or `x-real-ip` appended if present.
-- `ip`: last entry in `forwarded.ips`, or `this.ip` if empty.
-- `protocol`: `this.protocol`, overridden by `headers['x-forwarded-proto']`.
-- `trust`: boolean indicating whether `this.ip` matches an entry in `server.config.trust_proxy` (expanding `Request.proxy_preset` keys). In 1.9.0, forwarded headers are populated regardless of `trust`. Also note `Request` reads `server.config['trust-proxy']` into an unused local variable while `forwarded.trust` reads `server.config.trust_proxy`.
+- `trust`: boolean indicating whether `this.ip` matches an entry in `server.config.trust_proxy` or `server.config['trust-proxy']` (expanding `Request.proxy_preset` keys) using CIDR matching for IPv4, IPv6, and IPv4-mapped `::ffff:` addresses.
+- `host`, `ips`, `ip`, `protocol`: `x-forwarded-host`, `x-forwarded-for`, `cf-connecting-ip`, `x-real-ip`, and `x-forwarded-proto` are read only when `forwarded.trust` is `true`. Otherwise `host` falls back to `headers['host'] || 'unknown'`, `ips` is `[]`, `ip` is `this.ip`, and `protocol` is `this.protocol`.
 
 Body parsing based on `headers['content-type'].split(';')[0]`:
 
@@ -78,7 +75,8 @@ Request.proxy_preset = {
 };
 ```
 
-Because `forwarded.trust` calls `.includes(this.ip)` on the mapped array, preset values are nested arrays and CIDR matching is not performed in 1.9.0.
+Entries expand recursively when matched against `this.ip` with CIDR support
+for IPv4, IPv6, and `::ffff:` addresses.
 
 ---
 
@@ -120,18 +118,18 @@ Sets the status code and reason phrase in `this[reader.http_impl]`. Defaults `me
 
 ##### `error(code, message, title = code)`
 
-Sets status to `code`, sets `headers['content-type'] = 'text/html'`, and calls `this.end(...)` with a minimal HTML error page. If `message` is an `Error`, formats it with `util.format(message)` inside `<pre>`.
+Sets status to `code`, sets `headers['content-type'] = 'text/html'`, and calls `this.end(...)` with a minimal HTML error page. `title` and `message` are HTML-escaped to prevent XSS. If `message` is an `Error`, formats it with `util.format(message)` inside `<pre>`.
 
 ##### `write(data)`
 
-Writes a `string` or `Buffer` chunk. Calls `write_head` automatically if headers have not been sent. Throws `Error('Response ended')` if `this.body_sent` is `true`, and `TypeError` if `data` is not a string or `Buffer`. Returns `this` without writing if byte length is `0`. Uses chunked encoding framing when `version == 1.1` and `transfer_encoding == 'chunked'`. Queues chunks in `this.write_buffers` for HTTP/1.0.
+Writes a `string` or `Buffer` chunk. Calls `write_head` automatically for HTTP/1.1 if headers have not been sent. Throws `Error('Response ended')` if `this.body_sent` is `true`, and `TypeError` if `data` is not a string or `Buffer`. Returns `this` without writing if byte length is `0`. Uses chunked encoding framing when `version == 1.1` and `transfer_encoding == 'chunked'` without calling `Buffer.concat`. Buffers chunks in `this.write_buffers` for HTTP/1.0 so `content-length` can be computed before sending headers.
 
 ##### `end(data)`
 
-Sends headers if not yet sent, optionally calls `this.write(data)` when `data !== undefined`, and finalizes the response:
+Guards against double `end()` calls, optionally calls `this.write(data)` when `data !== undefined`, and finalizes the response:
 
-- HTTP/1.1: ends the socket if `connection != 'keep-alive'` on either response or request; writes `'0\r\n\r\n'` if chunked; otherwise throws `Error('No content-length specified')` when `content_length == null`.
-- HTTP/1.0: concatenates `this.write_buffers`, sets `headers['content-length']`, and calls `this.socket.end(write)`.
+- HTTP/1.1: sends headers if not yet sent; ends the socket if `connection != 'keep-alive'` on either response or request; writes `'0\r\n\r\n'` if chunked; otherwise throws `Error('No content-length specified')` when `content_length == null`.
+- HTTP/1.0: concatenates `this.write_buffers`, sets `headers['content-length']` to the true byte length, calls `write_head` once, and writes the body before closing the socket.
 
 Sets `this.body_sent = true` and emits `'end'`.
 
@@ -196,20 +194,18 @@ Returns `callback`.
 
 Async dispatcher that finds the next matching route starting at `index`.
 
-- WebSocket upgrade detection: `request.method == 'GET' && request.headers['connection'] == 'Upgrade'`. Matches routes with `method == 'WS'`.
-- HTTP matching: matches when `route.method == '*'`, `route.method == req_method`, or (`req_method == 'HEAD' && route.method == 'GET'`), and `reader.test_strex(reader.pathname(request.url), route.path, route.type)` returns `true`.
+- WebSocket upgrade detection: `request.method == 'GET' && /\bupgrade\b/i.test(request.headers['connection'] || '') && /^websocket$/i.test(request.headers['upgrade'] || '')`. Matches routes with `method == 'WS'`.
+- Applies `this.aliases` rewriting before route matching.
+- HTTP matching: matches when `route.method == '*'`, `route.method == req_method`, or (`req_method == 'HEAD' && route.method == 'GET'`), using the precompiled `route.matcher` from `reader.compile_route`.
 - For WebSocket routes, instantiates `WebSocketRequest` with `{ assembleFragments: true }`, calls `readHandshake()` and `accept()`, attaches `send` and `close` from the accepted `WebSocketConnection` onto a wrapped `HTTPNodehttpRequest`, relays `message` (as a `Buffer`), `close`, `drain`, `pause`, and `resume`, and awaits `callback(req_wrap)`.
 - For HTTP routes, wraps `request` and `response` with `route.wrap.request` and `route.wrap.response`, cross-links `wrap_res.request = wrap_req` and `wrap_req.response = wrap_res`, and awaits `callback(wrap_req, wrap_res, next)`.
+- `next()` advances to `end + 1` and stops if `response.body_sent` is `true`.
 - Caught errors are logged with `console.error` and forwarded to `next(err)`.
 - If no route matches and `!response.body_sent && !response.head_sent`, calls `response.error(404)`.
 
-1.9.0 quirks in `route()`:
-
-- `next` recurses with `index + 1` rather than `end + 1`, and checks `this.body_sent` on the `Router` instead of `response.body_sent`.
-
 #### `alias(path, alias)`
 
-Stores `this.aliases.set(path, alias)` and returns `this`. (In 1.9.0, `route()` does not yet consult `this.aliases`.)
+Stores `this.aliases.set(path, alias)` and returns `this`. `route()` rewrites matching request paths before route dispatch.
 
 ---
 
@@ -225,7 +221,7 @@ new Server(config = {})
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `port` | `number` | `443` if `ssl` is set, else `80` | Port to listen on |
+| `port` | `number` | `443` if `ssl` is set, else `80` | Port to listen on (`0` binds an ephemeral port) |
 | `address` | `string` | `'0.0.0.0'` | Bind address |
 | `ssl` | `object` | `undefined` | TLS options passed to `tls.Server` or `https.Server`; presence enables HTTPS |
 | `log` | `boolean` | `false` | Logs `Listening on <url>` once on `'bound'` |
@@ -250,6 +246,10 @@ new Server(config = {})
 ##### `debug(id, ...data)`
 
 Appends `data` to `this.debug_trace` (trimming older entries to keep up to 5-6 items) and logs `[id] ...` when `this.config.debug` is truthy.
+
+##### `close()`
+
+Closes the underlying server, destroys open custom sockets or closes idle native connections, and returns a Promise that resolves once closed.
 
 #### Events
 
@@ -294,18 +294,15 @@ server.ws('/socket', ws => {
 | `pathname(url)` | function | Extracts `URL.pathname` using base `'http:0'`; returns `url` on parse error |
 | `make_regex(path, flags)` | function | Escapes regex metacharacters, converts `*` to `.*?`, anchors with `^` |
 | `string_or_regex(input, meta)` | function | Converts non-`*` pattern to regex (appends `*` for `meta == 'USE'`) or returns string |
-| `test_strex(input, match, meta)` | function | Returns `true` if `!match \|\| match == '*'`; tests regex for `USE` or wildcard strings; else strict equality |
+| `test_strex(input, match, meta)` | function | Returns `true` if `!match \|\| match == '*'`; handles `RegExp`, `USE`, wildcard strings, and exact equality |
+| `compile_route(route_path, type)` | function | Precompiles a route pattern into a matcher function used by `Router.route` |
+| `create_request_parser(options)` | function | Incremental HTTP/1.x stream parser buffering partial headers, `Content-Length`, `Transfer-Encoding: chunked`, and pipelined requests (`400` malformed, `413` over `max_body`, `431` over `max_header_size`) |
 | `max_body` | `number` | `1e7` (10 MB) |
 | `read_response(data)` | function | Parses raw HTTP response bytes into `{ status, message, http, headers, errors, body }` |
 | `read_request(data, socket)` | function | Parses raw HTTP request bytes into `{ method, url, http, headers, errors, body, encrypted, remoteAddress }` |
 | `status_codes` | `object` | Map of HTTP status codes (100-511) to reason phrases |
 
-1.9.0 quirks in `reader.js`:
-
-- `read_response` slices up to `max_body * 10` bytes; `read_request` slices up to `max_body` bytes.
-- Both `read_response` and `read_request` set `result.body = data.slice(0, headers_end)` instead of slicing after `\r\n\r\n`.
-- In `read_request`, an empty header name executes `errors.push('Invalid header')` (missing `result.`).
-- `read_request` lowercases header names; `read_response` preserves original case.
+`read_response` slices up to `max_body * 10` bytes; `read_request` slices up to `max_body` bytes. Both slice `result.body` from `headers_end + 4` (or an empty `Buffer` when no header terminator is present). `read_request` lowercases header names and records malformed lines in `result.errors`; `read_response` preserves original header case.
 
 `methods` list:
 
@@ -384,7 +381,7 @@ Appends every entry in `this.request.cookies.modifications` as a `set-cookie` he
 
 ##### `parse_accept(string)`
 
-Parses comma-separated accept headers into a `Map`. Note: in 1.9.0, the `.replace()` callback omits the leading `match` parameter and has a misplaced parenthesis in `startsWith('x-' ? ...)`.
+Parses comma-separated accept headers into a `Map` sorted descending by numeric quality weight, stripping leading `x-` prefixes.
 
 ##### `compress(body)`
 
@@ -416,10 +413,10 @@ Builds the sandbox globals passed into executed templates and `require()`d modul
 | `__dirname` | `string` | `path.dirname(filename)` |
 | `__filename` | `string` | Full template/module path |
 | `global` | `object` | Shared context object `ctx` |
-| `count(obj)` | function | Intended to return length/key count (in 1.9.0 references undeclared `arr` in `Array.isArray(arr)`) |
+| `count(obj)` | function | Returns length for arrays/strings or key count for objects |
 | `file(rel)` | function | Resolves `rel` against `__dirname` |
 | `html` | object | `{ sanitize(str), redirect(url) }` |
-| `fetch` | function | `node-fetch` |
+| `fetch` | function | `globalThis.fetch` on Node 20+, falling back to `node-fetch` |
 | `setTimeout`, `setInterval`, `clearTimeout`, `clearInterval` | functions | Standard Node timers |
 | `process` | object | Node `process` |
 | `req` | `HTTPNodehttpRequest` | Current request |
@@ -463,7 +460,9 @@ Returns middleware `(req, res, next)` that serves files from `root`.
 
 ### `listing(folder)`
 
-Returns middleware `(req, res, next)` that renders `nhwrap/listing.php` when the resolved path is a directory, or calls `next()` otherwise.
+Returns middleware `(req, res, next)` that renders `nhwrap/listing.php` when the resolved path is a directory inside `folder`, blocks path traversal outside `folder`, or calls `next()` otherwise.
+
+`static`, `listing`, and `execute_base`'s `include()` all enforce boundary-checked path resolution via `safe_resolve`.
 
 ---
 
@@ -481,7 +480,7 @@ new Headers(data = {})
 | `getAll(header)` | `Array \| null` | Array of values or `null` if absent |
 | `has(header)` | `boolean` | Case-insensitive existence check |
 | `delete(header)` | `boolean` | Deletes header, returns result of `delete` |
-| `set(header, value)` | `void` | Sets value (if `value` is an array, appends each element) |
+| `set(header, value)` | `void` | Sets value (replaces existing value, including arrays) |
 | `append(header, value)` | `void` | Sets if absent, else concatenates into an array |
 | `forEach(callback, thisArg)` | `void` | Iterates `(value, header, this)` |
 | `keys()` | generator | Yields lowercased header names |
@@ -511,17 +510,17 @@ new CookieStore(value)
 | `get(cookie)` | Returns a shallow copy of the matching cookie object, or `undefined` |
 | `getAll(cookie)` | Returns an array of matching cookie object copies, or `undefined` |
 | `delete(cookie)` | Removes the first match from `this.value` and pushes `${c}=;` to `modifications` |
-| `set(name, value)` | Creates `{ name, value }`, pushes `CookieStore.format(cookie)` to `modifications` (in 1.9.0 assigns `this.value[cookie] = cookie`) |
+| `set(name, value, options)` | Accepts `(name, value, options)` or a cookie object (`name`, `value`, `path`, `domain`, `expires`, `maxAge`/`max_age`, `httpOnly`/`http_only`, `secure`, `sameSite`/`samesite`). Keys `this.value` by `cookie.name` and pushes `CookieStore.format(cookie)` to `modifications` |
 
 ### Static properties and methods
 
 | Member | Description |
 | --- | --- |
 | `CookieStore.max_size` | `4096` (max formatted cookie length) |
-| `CookieStore.parse(string)` | Parses semicolon-delimited cookies and attributes (`domain`, `expires`, `path`, `httponly` -> `http_only`, `samesite` -> `sameSite`, `secure`, `priority`) into an array of objects |
-| `CookieStore.format(parsed)` | Formats a cookie object (or array of objects) into a `Set-Cookie` string truncated to `max_size`. Returns `''` if `!parsed.value`. Reads `parsed.samesite` (lowercase) and emits `domain=` (lowercase). |
+| `CookieStore.parse(string)` | Parses semicolon-delimited cookies (splitting on the first `=` to preserve `=` in base64/JWT values) and attributes (`domain`, `expires`, `path`, `httponly` -> `http_only`, `samesite` -> `sameSite`, `secure`, `priority`) into an array of objects |
+| `CookieStore.format(parsed)` | Formats a cookie object (or array of objects) into a `; `-joined `Set-Cookie` string without trailing semicolon, truncated to `max_size`. Supports `sameSite`/`samesite`, `httpOnly`/`http_only`, `maxAge`/`max_age`, `path`, `domain`, `expires`, and `secure` |
 | `CookieStore.parse_object(string, detail)` | Returns `{ [name]: detail ? cookieObj : cookieValue }` |
-| `CookieStore.format_object(object)` | Intended to format a map of cookies (in 1.9.0 uses an arrow function calling `this.format`) |
+| `CookieStore.format_object(object)` | Formats a map of cookies via `CookieStore.format` without mutating input entries |
 
 ---
 
@@ -533,9 +532,9 @@ Re-exported on `index.js` as `nodehttp.date`.
 | --- | --- |
 | `days` | `['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']` |
 | `months` | `['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']` |
-| `format(date)` | Formats a `Date` or epoch ms as `'Day, DD Mon YYYY HH:MM:SS GMT'` (uses UTC fields except `date.getMonth()`) |
-| `parse(date)` | Parses a GMT header string, epoch ms, or `Date` into a `Date` with milliseconds set to `0` |
-| `compare(date1, date2)` | Returns `true` if `parse(date1)` is strictly greater than `parse(date2)` (second precision) |
+| `format(date)` | Formats a `Date` or epoch ms as `'Day, DD Mon YYYY HH:MM:SS GMT'` using UTC fields (including `getUTCMonth()`) |
+| `parse(date)` | Parses a GMT header string, epoch ms, or `Date` using `Date.UTC(...)` with milliseconds set to `0`; returns `new Date(NaN)` on malformed input |
+| `compare(date1, date2)` | Returns `true` if `parse(date1)` is strictly greater than `parse(date2)` (second precision, guarding invalid dates) |
 
 ---
 
@@ -563,7 +562,7 @@ Executed by `nhwrap.listing(folder)` with `{ folder: current }` as context.
 - Renders an HTML table with sortable **Name**, **Size**, and **Date modified** columns (click or Enter/Space to toggle sort order).
 - Sets the page heading and `<title>` to `Index of <req.url.pathname>`.
 - Shows a `[parent directory]` link when `req.url.pathname != '/'`.
-- Lists entries from `fs.promises.readdir(folder)` using `fs.promises.stat`, sorting directories before files and formatting sizes in decimal units (`B`, `KB`, `MB`, `GB`, `TB`, `PB`).
+- Lists entries from `fs.promises.readdir(folder)` using `fs.promises.stat`, sorting directories before files symmetrically and formatting sizes in decimal units (`0 B`, `1 B`, `KB`, `MB`, `GB`, `TB`, `PB`).
 - Skips `.` and `..` client-side. Adds `draggable='true'` with `DownloadURL` drag data on files.
 
 ---
@@ -600,7 +599,7 @@ new W3CWebSocket(url, protocols, origin, headers, requestOptions, clientConfig)
   - `send(data)`: sends UTF-8 string, `Buffer`, `ArrayBuffer`, or `ArrayBufferView`. Throws if `readyState !== OPEN`.
   - `close(code, reason)`: initiates close handshake; if still `CONNECTING`, emits `error` and `close` (1006) immediately and closes once connected.
 - Events (via `addEventListener` / `on*`): `'open'`, `'message'` (`event.data`), `'error'`, `'close'` (`code`, `reason`, `wasClean`).
-- 1.9.0 quirk: `onMessage` passes `message.binaryData` directly to `createMessageEvent`, so text frames (which set `message.utf8Data`) yield `undefined`.
+- In `1.9.1`, `onMessage` passes `message.utf8Data` for UTF-8 frames and `message.binaryData` for binary frames. `lib/WebSocketServer.js` uses bundled `./debug`, `lib/WebSocketRequest.js` and `lib/WebSocketClient.js` use WHATWG `URL`, and `lib/utils.js` / `lib/FastBufferList.js` use `Buffer.from` / `Buffer.allocUnsafe` with zero Node 24 deprecation warnings.
 
 ### `WebSocketRequest` (`lib/WebSocketRequest.js`)
 

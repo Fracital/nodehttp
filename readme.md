@@ -15,7 +15,7 @@ servers, middleware, static and template serving, and bundled WebSockets.
 - Static file serving (`nodehttp.static`) with MIME lookup, ETag, `last-modified`, `max-age`, dotfile rules, and streaming compression (`gzip`, `deflate`, `br`).
 - Executable templates (`<?js ... ?>` and `<?= ... ?>`) for `.php` and `.jhtml` files by default.
 - Directory listings via `nodehttp.listing(folder)`.
-- Case-insensitive `Headers`, `CookieStore`, GMT date helpers (`nodehttp.date`), and `nodehttp.fetch` (`node-fetch`).
+- Case-insensitive `Headers`, `CookieStore`, GMT date helpers (`nodehttp.date`), and `nodehttp.fetch` (`globalThis.fetch` on Node 20+, with `node-fetch` fallback).
 
 ## Installation
 
@@ -104,10 +104,15 @@ echo('<p>Server port: ' + server.config.port + '</p>');
 `new nodehttp.Server(config)` defaults to `native: false`:
 
 - **`native: false` (default):** runs directly on Node `net` or `tls` sockets
-  using `reader.read_request` and `Response`. Applies `config.keep_alive`
+  using the incremental HTTP/1.x parser `reader.create_request_parser` and
+  `Response`. Supports `Content-Length`, `Transfer-Encoding: chunked`,
+  pipelining, `400`/`413`/`431` limits, and `config.keep_alive`
   (`timeout: 8000` ms, `requests: 75`).
 - **`native: true`:** wraps Node's `http` or `https` server via
   `NativeResponseInterface` and `HTTPNativeRequest.read_data` (10 MB body cap).
+
+Both modes accept `port: 0` for an ephemeral port and expose `server.close()`,
+which returns a Promise.
 
 ```js
 const nativeServer = new nodehttp.Server({
@@ -116,7 +121,16 @@ const nativeServer = new nodehttp.Server({
 });
 ```
 
-See [api.md](./api.md) for every export, option, method, and 1.9.0 behavior
+## Tests and benchmarks
+
+Zero external dependencies are required on Node 20+.
+
+```sh
+node --test test/*.test.js
+node bench/http-bench.js
+```
+
+See [api.md](./api.md) for every export, option, method, and 1.9.1 behavior
 note.
 
 ## License
