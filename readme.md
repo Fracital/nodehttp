@@ -5,7 +5,7 @@ servers, middleware, static and template serving, and bundled WebSockets.
 
 | Package | Docs | Source |
 | --- | --- | --- |
-| [sys-nodehttp on npm](https://www.npmjs.com/package/sys-nodehttp) | [API reference](./api.md) | [Fracital/nodehttp](https://github.com/Fracital/nodehttp) |
+| [@sysce/nodehttp on npm](https://www.npmjs.com/package/@sysce/nodehttp) | [API reference](./api.md) | [Fracital/nodehttp](https://github.com/Fracital/nodehttp) |
 
 ## Features
 
@@ -20,14 +20,14 @@ servers, middleware, static and template serving, and bundled WebSockets.
 ## Installation
 
 ```sh
-npm i sys-nodehttp
+npm i @sysce/nodehttp
 ```
 
 ## Quick start
 
 ```js
 const path = require('path');
-const nodehttp = require('sys-nodehttp');
+const nodehttp = require('@sysce/nodehttp');
 
 const server = new nodehttp.Server({
 	port: process.env.PORT || 8080,

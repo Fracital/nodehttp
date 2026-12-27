@@ -1,5 +1,5 @@
 {
-	"name": "sys-nodehttp",
+	"name": "@sysce/nodehttp",
 	"description": "Powerful express alternative",
 	"version": "1.9.1",
 	"main": "index.js",

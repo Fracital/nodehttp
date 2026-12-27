@@ -1,4 +1,4 @@
-# Publish sys-nodehttp to npm as a tagged release or a nightly from main.
+# Publish @sysce/nodehttp to npm as a tagged release or a nightly from main.
 #
 # Release: push a tag like v1.9.0. The tag without the leading v must match
 # package.json version, and it publishes under the latest dist-tag.
@@ -15,7 +15,7 @@
 # before configuring Trusted Publishing. Run `npm publish --access public`
 # once locally as the package owner.
 #
-# npm Trusted Publisher settings for sys-nodehttp:
+# npm Trusted Publisher settings for @sysce/nodehttp:
 #   Organization / user: Fracital
 #   Repository:          nodehttp
 #   Workflow filename:   release.yml
@@ -101,7 +101,7 @@ jobs:
             echo "publish=true" | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! versions="$(npm view sys-nodehttp versions --json 2>&1)"; then
+          if ! versions="$(npm view @sysce/nodehttp versions --json 2>&1)"; then
             grep -q E404 <<<"$versions" || { echo "$versions"; exit 1; }
             versions=""
           fi
@@ -171,8 +171,8 @@ jobs:
       - name: Publish package
         run: |
           set -euo pipefail
-          if npm view "sys-nodehttp@${VERSION}" version >/dev/null 2>&1; then
-            echo "sys-nodehttp@${VERSION} is already published, skipping"
+          if npm view "@sysce/nodehttp@${VERSION}" version >/dev/null 2>&1; then
+            echo "@sysce/nodehttp@${VERSION} is already published, skipping"
             exit 0
           fi
           npm publish --provenance --access public --tag "$CHANNEL"
