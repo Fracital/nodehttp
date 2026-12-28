@@ -1,6 +1,6 @@
 # nodehttp API reference
 
-Complete reference for `sys-nodehttp` version `1.9.0`. Every signature, default,
+Complete reference for `@sysce/nodehttp` version `1.9.0`. Every signature, default,
 and quirk below reflects the actual source files on disk.
 
 ## Module exports (`index.js`)
@@ -264,7 +264,7 @@ When `native: true`, `HTTPNativeRequest.read_data` reads chunks into a `Buffer` 
 #### Example
 
 ```js
-const nodehttp = require('sys-nodehttp');
+const nodehttp = require('@sysce/nodehttp');
 
 const server = new nodehttp.Server({
 	port: 8080,
@@ -542,7 +542,7 @@ Re-exported on `index.js` as `nodehttp.date`.
 ## Template compiler (`nhwrap/syntax.js`)
 
 ```js
-const syntax = require('sys-nodehttp/nhwrap/syntax');
+const syntax = require('@sysce/nodehttp/nhwrap/syntax');
 const jsSource = syntax(templateString, sourceName, handleError);
 ```
 

@@ -3,7 +3,7 @@
 Guidance for anyone, human or agent, working in this repo. Read it before making
 changes. nodehttp is a lightweight Express alternative for Node.js with custom
 and native HTTP/HTTPS servers, middleware, static and template serving, and a
-bundled WebSocket stack. It is published to npm as `sys-nodehttp` from
+bundled WebSocket stack. It is published to npm as `@sysce/nodehttp` from
 `Fracital/nodehttp`.
 
 ## What nodehttp does
