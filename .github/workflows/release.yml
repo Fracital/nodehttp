@@ -169,10 +169,18 @@ jobs:
           fi
 
       - name: Publish package
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           if npm view "@sysce/nodehttp@${VERSION}" version >/dev/null 2>&1; then
             echo "@sysce/nodehttp@${VERSION} is already published, skipping"
             exit 0
           fi
-          npm publish --provenance --access public --tag "$CHANNEL"
+          if [ -n "$NPM_TOKEN" ]; then
+            printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > "$HOME/.npmrc"
+            chmod 600 "$HOME/.npmrc"
+            npm publish --access public --tag "$CHANNEL"
+          else
+            npm publish --provenance --access public --tag "$CHANNEL"
+          fi
