@@ -1,5 +1,19 @@
 'use strict';
 
+const HEADER_INVALID_RE = /[\r\n\0]/;
+
+const assert_valid_value = value => {
+	if(Array.isArray(value)){
+		for(let i = 0; i < value.length; i++)assert_valid_value(value[i]);
+		return;
+	}
+	if(value !== null && value !== undefined && HEADER_INVALID_RE.test(typeof value === 'string' ? value : String(value))){
+		throw new TypeError('Invalid header value');
+	}
+};
+
+const format_header_val = val => Array.isArray(val) ? val.join(', ') : (val === null ? '' : String(val));
+
 /**
 * Headers implementation
 */
@@ -9,14 +23,17 @@ class Headers {
 	* @param {Object|Headers} [data] - Pre-existing headers that will be parsed
 	*/
 	constructor(data = {}){
-		this.data = {};
+		this.data = Object.create(null);
 
 		if(data instanceof Headers){
-			for(const [ header, values ] of data.entriesAll()){
-				this.data[header] = values.slice();
+			for(const key in data.data){
+				const val = data.data[key];
+				this.data[key] = Array.isArray(val) ? val.slice() : val;
 			}
 		}else if(data && typeof data === 'object'){
-			for(const key of Object.keys(data)){
+			const keys = Object.keys(data);
+			for(let i = 0; i < keys.length; i++){
+				const key = keys[i];
 				const value = data[key];
 				if(value === undefined)continue;
 				this.data[this.normal_header(key)] = this.normal_value(value);
@@ -29,10 +46,10 @@ class Headers {
 	* @returns {String|null}
 	*/
 	get(header){
-		const key = this.normal_header(header);
-		if(!this.has(key))return null;
+		const val = this.data[this.normal_header(header)];
+		if(val === undefined)return null;
 
-		return [].concat(this.data[key]).join(', ');
+		return format_header_val(val);
 	}
 	/**
 	* Retrieves header values (by set or append)
@@ -41,10 +58,10 @@ class Headers {
 	* @returns {Array|null}
 	*/
 	getAll(header){
-		const key = this.normal_header(header);
-		if(!this.has(key))return null;
+		const val = this.data[this.normal_header(header)];
+		if(val === undefined)return null;
 
-		return [].concat(this.data[key]);
+		return Array.isArray(val) ? val.slice() : [ val ];
 	}
 	/**
 	* Determines if specified key exists or not
@@ -52,7 +69,7 @@ class Headers {
 	* @returns {Boolean}
 	*/
 	has(header){
-		return Object.prototype.hasOwnProperty.call(this.data, this.normal_header(header));
+		return this.normal_header(header) in this.data;
 	}
 	/**
 	* Removes specified header
@@ -69,6 +86,8 @@ class Headers {
 	*/
 	set(header, value){
 		const key = this.normal_header(header);
+		if(HEADER_INVALID_RE.test(key))throw new TypeError('Invalid header name');
+		assert_valid_value(value);
 		this.data[key] = this.normal_value(value);
 	}
 	/**
@@ -78,14 +97,27 @@ class Headers {
 	*/
 	append(header, value){
 		const key = this.normal_header(header);
+		if(HEADER_INVALID_RE.test(key))throw new TypeError('Invalid header name');
+		assert_valid_value(value);
 		const normalized = this.normal_value(value);
+		const existing = this.data[key];
 
-		if(!this.has(key)){
+		if(existing === undefined){
 			this.data[key] = normalized;
 			return;
 		}
 
-		this.data[key] = [].concat(this.data[key], normalized);
+		if(Array.isArray(existing)){
+			if(Array.isArray(normalized)){
+				for(let i = 0; i < normalized.length; i++)existing.push(normalized[i]);
+			}else{
+				existing.push(normalized);
+			}
+		}else if(Array.isArray(normalized)){
+			this.data[key] = [ existing, ...normalized ];
+		}else{
+			this.data[key] = [ existing, normalized ];
+		}
 	}
 	/**
 	* Executes a function provided once per pair
@@ -93,21 +125,25 @@ class Headers {
 	* @param {Object} [thisArg]
 	*/
 	forEach(callback, thisArg){
-		for(const header of this.keys()){
-			callback.call(thisArg || this, this.get(header), header, this);
+		const target = thisArg || this;
+		for(const header in this.data){
+			callback.call(target, format_header_val(this.data[header]), header, this);
 		}
 	}
 	* keys(){
-		for(const prop of Object.keys(this.data))yield prop;
+		for(const prop in this.data)yield prop;
 	}
 	* entries(){
-		for(const header of this.keys())yield [ header, this.get(header) ];
+		for(const header in this.data)yield [ header, format_header_val(this.data[header]) ];
 	}
 	* entriesAll(){
-		for(const header of this.keys())yield [ header, this.getAll(header) ];
+		for(const header in this.data){
+			const val = this.data[header];
+			yield [ header, Array.isArray(val) ? val.slice() : [ val ] ];
+		}
 	}
 	* values(){
-		for(const header of this.keys())yield this.get(header);
+		for(const header in this.data)yield format_header_val(this.data[header]);
 	}
 	[Symbol.iterator](){
 		return this.entries();

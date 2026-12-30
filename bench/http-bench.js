@@ -96,16 +96,15 @@ async function tryRunNodehttpServer() {
 	}
 
 	try {
-		const app = new nodehttp.Server({ listen: false });
+		const app = new nodehttp.Server({ port: 0, address: '127.0.0.1' });
 		app.get('/ping', (req, res) => {
 			res.send('ok');
 		});
-		const server = app.server;
-		await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+		const url = await new Promise((resolve) => app.once('bound', resolve));
 		return {
 			skipped: false,
-			port: server.address().port,
-			close: () => new Promise((resolve) => server.close(resolve)),
+			port: Number(url.port),
+			close: () => app.close(),
 		};
 	} catch (err) {
 		return { skipped: true, reason: err.message };

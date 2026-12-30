@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('node:net');
 const http = require('node:http');
+const crypto = require('node:crypto');
 const { Readable } = require('node:stream');
 const Module = require('node:module');
 
@@ -426,5 +427,615 @@ test('HTTPNativeRequest.read_data streams without O(n^2) concat and enforces max
 		assert.equal(resp.status, 413);
 	} finally {
 		await native.server.close();
+	}
+});
+
+test('Server keep_alive.requests defaults to 1000 and enforces exact limit (no off-by-one)', async () => {
+	const { server: defaultServer } = await startServer({ native: false });
+	try {
+		assert.equal(defaultServer.config.keep_alive.requests, 1000);
+	} finally {
+		await defaultServer.close();
+	}
+
+	const { server, port } = await startServer({
+		native: false,
+		keep_alive: { timeout: 5000, requests: 2 },
+	});
+	try {
+		let count = 0;
+		server.get('/ka', (req, res) => {
+			res.end('n=' + (++count));
+		});
+
+		const raw = await rawExchange(port, [
+			'GET /ka HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n',
+			'GET /ka HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n',
+		], { delayMs: 20 });
+
+		const responses = raw.split('HTTP/1.1 ').slice(1).map(part => 'HTTP/1.1 ' + part);
+		assert.equal(responses.length, 2);
+		assert.match(responses[0], /connection: keep-alive/i);
+		assert.ok(responses[0].endsWith('n=1'));
+		assert.match(responses[1], /connection: close/i);
+		assert.ok(responses[1].endsWith('n=2'));
+		assert.equal(count, 2);
+	} finally {
+		await server.close();
+	}
+});
+
+test('native: true and native: false respect custom server.config.max_body including 0', async () => {
+	const native = await startServer({ native: true, max_body: 32 });
+	try {
+		native.server.post('/upload', (req, res) => res.end('len:' + Buffer.byteLength(req.body)));
+
+		const okResp = await fetch(native.url.origin + '/upload', {
+			method: 'POST',
+			body: 'a'.repeat(16),
+		});
+		assert.equal(okResp.status, 200);
+		assert.equal(await okResp.text(), 'len:16');
+
+		const tooBigResp = await fetch(native.url.origin + '/upload', {
+			method: 'POST',
+			body: 'a'.repeat(64),
+		});
+		assert.equal(tooBigResp.status, 413);
+	} finally {
+		await native.server.close();
+	}
+
+	for (const isNative of [false, true]) {
+		const zero = await startServer({ native: isNative, max_body: 0 });
+		try {
+			zero.server.post('/zero', (req, res) => res.end('ok'));
+
+			const emptyResp = await fetch(zero.url.origin + '/zero', {
+				method: 'POST',
+				body: '',
+			});
+			assert.equal(emptyResp.status, 200);
+
+			const nonEmptyResp = await fetch(zero.url.origin + '/zero', {
+				method: 'POST',
+				body: 'x',
+			});
+			assert.equal(nonEmptyResp.status, 413);
+		} finally {
+			await zero.server.close();
+		}
+	}
+});
+
+test('native: true handles server.ws() echo, 404 on unmatched path, and server.close() cleanup', async () => {
+	const { server, port } = await startServer({ native: true });
+	try {
+		server.ws('/echo', ws => {
+			ws.on('message', buf => ws.send(buf.toString()));
+		});
+
+		// Matched WS upgrade + masked text frame echo
+		const wsKey = crypto.randomBytes(16).toString('base64');
+		const expectedAccept = crypto
+			.createHash('sha1')
+			.update(wsKey + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+			.digest('base64');
+
+		const payload = Buffer.from('hello-native-ws', 'utf8');
+		const mask = Buffer.from([0x11, 0x22, 0x33, 0x44]);
+		const maskedPayload = Buffer.alloc(payload.length);
+		for (let i = 0; i < payload.length; i++) {
+			maskedPayload[i] = payload[i] ^ mask[i & 3];
+		}
+		const clientFrame = Buffer.concat([
+			Buffer.from([0x81, 0x80 | payload.length]),
+			mask,
+			maskedPayload,
+		]);
+
+		const wsSocket = net.connect({ host: '127.0.0.1', port });
+		const echoed = await new Promise((resolve, reject) => {
+			let buf = Buffer.alloc(0);
+			let upgraded = false;
+			wsSocket.on('error', reject);
+			wsSocket.on('connect', () => {
+				wsSocket.write(
+					'GET /echo HTTP/1.1\r\n' +
+					'Host: localhost\r\n' +
+					'Upgrade: websocket\r\n' +
+					'Connection: Upgrade\r\n' +
+					'Sec-WebSocket-Key: ' + wsKey + '\r\n' +
+					'Sec-WebSocket-Version: 13\r\n\r\n'
+				);
+			});
+			wsSocket.on('data', chunk => {
+				buf = Buffer.concat([buf, chunk]);
+				if (!upgraded) {
+					const sep = buf.indexOf('\r\n\r\n');
+					if (sep === -1) return;
+					const head = buf.subarray(0, sep).toString('utf8');
+					assert.match(head, /^HTTP\/1\.1 101 /);
+					assert.ok(head.includes(expectedAccept));
+					upgraded = true;
+					buf = buf.subarray(sep + 4);
+					wsSocket.write(clientFrame);
+				}
+				if (upgraded && buf.length >= 2) {
+					const len = buf[1] & 0x7f;
+					if (buf.length >= 2 + len) {
+						resolve(buf.subarray(2, 2 + len).toString('utf8'));
+					}
+				}
+			});
+		});
+		assert.equal(echoed, 'hello-native-ws');
+
+		// Unmatched WS upgrade should get 404 and close
+		const raw404 = await rawExchange(port, [
+			'GET /missing HTTP/1.1\r\n' +
+			'Host: localhost\r\n' +
+			'Upgrade: websocket\r\n' +
+			'Connection: Upgrade\r\n' +
+			'Sec-WebSocket-Key: ' + wsKey + '\r\n' +
+			'Sec-WebSocket-Version: 13\r\n\r\n',
+		]);
+		assert.match(raw404, /^HTTP\/1\.1 404 Not Found\r\n/);
+
+		// Keep wsSocket open while calling server.close() to verify cleanup does not hang
+		await server.close();
+		wsSocket.destroy();
+	} finally {
+		await server.close();
+	}
+});
+
+test('Response.write_head updates reason phrase when status changes and keeps custom message', () => {
+	const makeResp = () => {
+		const chunks = [];
+		const fakeSocket = { write(d) { chunks.push(String(d)); }, end(d) { if (d) chunks.push(String(d)); } };
+		const fakeReq = { version: 1.1, connection: 'close', server: { config: { keep_alive: { timeout: 1000 } } } };
+		return { resp: new nodehttp.Response(fakeReq, fakeSocket), chunks };
+	};
+
+	const r1 = makeResp();
+	r1.resp.write_head(404, {});
+	assert.ok(r1.chunks[0].startsWith('HTTP/1.1 404 Not Found\r\n'));
+
+	const r2 = makeResp();
+	r2.resp.status(404, 'Custom Missing');
+	r2.resp.write_head(404, {});
+	assert.ok(r2.chunks[0].startsWith('HTTP/1.1 404 Custom Missing\r\n'));
+
+	const r3 = makeResp();
+	r3.resp.status(404, 'Custom Missing');
+	r3.resp.write_head(500, {});
+	assert.ok(r3.chunks[0].startsWith('HTTP/1.1 500 Internal Server Error\r\n'));
+});
+
+test('Request.connection is populated for both HTTP/1.0 and HTTP/1.1', () => {
+	const req10 = new nodehttp.Request({ config: { trust_proxy: [] } }, {
+		method: 'GET',
+		url: '/',
+		http: 1,
+		encrypted: false,
+		remoteAddress: '127.0.0.1',
+		headers: { host: 'localhost', connection: 'keep-alive' },
+		body: Buffer.alloc(0),
+	});
+	assert.equal(req10.connection, 'keep-alive');
+
+	const req11 = new nodehttp.Request({ config: { trust_proxy: [] } }, {
+		method: 'GET',
+		url: '/',
+		http: 1.1,
+		encrypted: false,
+		remoteAddress: '127.0.0.1',
+		headers: { host: 'localhost', connection: 'close' },
+		body: Buffer.alloc(0),
+	});
+	assert.equal(req11.connection, 'close');
+});
+
+test('Response.end single-shot uses Content-Length fast path while write()+end() stays chunked', async () => {
+	const { server, port } = await startServer({ native: false });
+	try {
+		server.get('/str', (req, res) => res.end('ok'));
+		server.get('/buf', (req, res) => res.end(Buffer.from('buf')));
+		server.get('/stream', (req, res) => {
+			res.write('a');
+			res.end('b');
+		});
+		server.get('/no-content', (req, res) => {
+			res.status(204);
+			res.end();
+		});
+		server.get('/not-modified', (req, res) => {
+			res.status(304);
+			res.end();
+		});
+
+		// Single-shot string over keep-alive followed by Buffer on same socket
+		const rawFast = await rawExchange(port, [
+			'GET /str HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n',
+			'GET /buf HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n',
+		], { delayMs: 15 });
+
+		const parts = rawFast.split('HTTP/1.1 ').slice(1).map(p => 'HTTP/1.1 ' + p);
+		assert.equal(parts.length, 2);
+		assert.match(parts[0], /content-length: 2\r\n/i);
+		assert.doesNotMatch(parts[0], /transfer-encoding:/i);
+		assert.ok(parts[0].endsWith('\r\n\r\nok'));
+
+		assert.match(parts[1], /content-length: 3\r\n/i);
+		assert.doesNotMatch(parts[1], /transfer-encoding:/i);
+		assert.ok(parts[1].endsWith('\r\n\r\nbuf'));
+
+		// Streaming write()+end() stays chunked
+		const rawStream = await rawExchange(port, [
+			'GET /stream HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n',
+		]);
+		assert.match(rawStream, /transfer-encoding: chunked\r\n/i);
+		assert.ok(rawStream.includes('1\r\na\r\n1\r\nb\r\n0\r\n\r\n'));
+
+		// 204 and 304 on keep-alive omit transfer-encoding and content-length without throwing
+		const rawEmpty = await rawExchange(port, [
+			'GET /no-content HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n',
+			'GET /not-modified HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n',
+		], { delayMs: 15 });
+		const emptyParts = rawEmpty.split('HTTP/1.1 ').slice(1).map(p => 'HTTP/1.1 ' + p);
+		assert.equal(emptyParts.length, 2);
+		assert.match(emptyParts[0], /^HTTP\/1\.1 204 No Content\r\n/);
+		assert.doesNotMatch(emptyParts[0], /transfer-encoding:/i);
+		assert.doesNotMatch(emptyParts[0], /content-length:/i);
+		assert.match(emptyParts[1], /^HTTP\/1\.1 304 Not Modified\r\n/);
+		assert.doesNotMatch(emptyParts[1], /transfer-encoding:/i);
+		assert.doesNotMatch(emptyParts[1], /content-length:/i);
+	} finally {
+		await server.close();
+	}
+});
+
+test('Server precompiled trust_proxy matches IPv4/IPv6/::ffff: and handles config updates', async () => {
+	const { server } = await startServer({
+		native: false,
+		trust_proxy: ['loopback', '2001:db8::/32'],
+	});
+	try {
+		const mk = ip => new nodehttp.Request(server, {
+			method: 'GET',
+			url: '/',
+			http: 1.1,
+			encrypted: false,
+			remoteAddress: ip,
+			headers: { host: 'internal', 'x-forwarded-for': '203.0.113.9' },
+			body: Buffer.alloc(0),
+		});
+
+		assert.equal(mk('127.0.0.1').forwarded.trust, true);
+		assert.equal(mk('::1').forwarded.trust, true);
+		assert.equal(mk('::ffff:127.0.0.1').forwarded.trust, true);
+		assert.equal(mk('2001:db8::1234').forwarded.trust, true);
+		assert.equal(mk('198.51.100.5').forwarded.trust, false);
+
+		// Reassign config.trust_proxy and verify cache invalidates
+		server.config.trust_proxy = ['198.51.100.0/24'];
+		assert.equal(mk('198.51.100.5').forwarded.trust, true);
+		assert.equal(mk('127.0.0.1').forwarded.trust, false);
+	} finally {
+		await server.close();
+	}
+});
+
+test('Server.debug skips debug_trace allocation when config.debug is false', async () => {
+	const quiet = await startServer({ native: false, debug: false });
+	try {
+		quiet.server.get('/ping', (req, res) => res.end('ok'));
+		const resp = await fetch(quiet.url.origin + '/ping');
+		assert.equal(await resp.text(), 'ok');
+		assert.equal(quiet.server.debug_trace.length, 0);
+	} finally {
+		await quiet.server.close();
+	}
+
+	const origLog = console.log;
+	console.log = () => {};
+	const verbose = await startServer({ native: false, debug: true });
+	try {
+		verbose.server.get('/ping', (req, res) => res.end('ok'));
+		const resp = await fetch(verbose.url.origin + '/ping');
+		assert.equal(await resp.text(), 'ok');
+		assert.ok(verbose.server.debug_trace.length > 0);
+		assert.ok(verbose.server.debug_trace.length <= 6);
+	} finally {
+		await verbose.server.close();
+		console.log = origLog;
+	}
+});
+
+test('reader.pathname fast path matches URL parsing on standard and edge-case URLs', () => {
+	const cases = [
+		['/ping', '/ping'],
+		['/api/items?a=1#frag', '/api/items'],
+		['/api/items#frag?a=1', '/api/items'],
+		['/a/../b', '/b'],
+		['/a/./b', '/a/b'],
+		['//host/path', '/path'],
+		['http://example.com/x?y=1', '/x'],
+		['\\a\\b', '/a/b'],
+		['/', '/'],
+	];
+
+	for (const [input, expected] of cases) {
+		assert.equal(reader.pathname(input), expected, `pathname(${JSON.stringify(input)})`);
+		assert.equal(reader.pathname(input), new URL(input, 'http://0').pathname);
+	}
+});
+
+test('RFC 9112 smuggling, header validation, Host checks, and null-proto headers', async () => {
+	// Prototype-pollution-safe headers object
+	const parsed = reader.read_request(Buffer.from('GET / HTTP/1.1\r\nHost: localhost\r\n\r\n'));
+	assert.equal(Object.getPrototypeOf(parsed.headers), null);
+	assert.equal(parsed.headers.constructor, undefined);
+	assert.deepEqual(parsed.errors, []);
+
+	// Header validation unit cases
+	const badCases = [
+		'GET / HTTP/1.1\r\nHost: localhost\r\nBad Name : val\r\n\r\n',
+		'GET / HTTP/1.1\r\nHost: localhost\r\nX-Test: a\r\n obs-fold\r\n\r\n',
+		'GET / HTTP/1.1\r\nHost: localhost\r\nX-Bad\t: val\r\n\r\n',
+		'GET / HTTP/1.1\r\nHost: localhost\r\nX-Null: a\0b\r\n\r\n',
+		'GET / HTTP/1.1 extra\r\nHost: localhost\r\n\r\n',
+		'GET / HTTP/1.1\r\n\r\n', // missing Host on HTTP/1.1
+		'GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n', // duplicate Host
+		'GET / HTTP/1.1\r\nHost: bad host\r\n\r\n', // invalid Host
+	];
+	for (const raw of badCases) {
+		const r = reader.read_request(Buffer.from(raw));
+		assert.ok(r.errors.length > 0, `expected error for: ${JSON.stringify(raw)}`);
+	}
+
+	const { server, port } = await startServer({ native: false });
+	try {
+		server.post('/echo', (req, res) => res.end('ok:' + req.body.toString()));
+		server.get('/ok', (req, res) => res.end('ok'));
+
+		// TE + CL smuggling -> 400
+		const teCl = await rawExchange(port, [
+			'POST /echo HTTP/1.1\r\n' +
+			'Host: localhost\r\n' +
+			'Transfer-Encoding: chunked\r\n' +
+			'Content-Length: 5\r\n' +
+			'Connection: close\r\n\r\n' +
+			'0\r\n\r\n',
+		]);
+		assert.match(teCl, /^HTTP\/1\.1 400 Bad Request/);
+
+		// Unsupported / non-chunked TE -> 400
+		const badTe = await rawExchange(port, [
+			'POST /echo HTTP/1.1\r\n' +
+			'Host: localhost\r\n' +
+			'Transfer-Encoding: gzip\r\n' +
+			'Connection: close\r\n\r\n',
+		]);
+		assert.match(badTe, /^HTTP\/1\.1 400 Bad Request/);
+
+		// Whitespace before colon -> 400
+		const wsColon = await rawExchange(port, [
+			'GET /ok HTTP/1.1\r\n' +
+			'Host: localhost\r\n' +
+			'X-Space : bad\r\n' +
+			'Connection: close\r\n\r\n',
+		]);
+		assert.match(wsColon, /^HTTP\/1\.1 400 Bad Request/);
+
+		// Conflicting duplicate Content-Length -> 400
+		const dupCl = await rawExchange(port, [
+			'POST /echo HTTP/1.1\r\n' +
+			'Host: localhost\r\n' +
+			'Content-Length: 2\r\n' +
+			'Content-Length: 4\r\n' +
+			'Connection: close\r\n\r\nab',
+		]);
+		assert.match(dupCl, /^HTTP\/1\.1 400 Bad Request/);
+
+		// Oversized hex chunk size -> 400
+		const badHex = await rawExchange(port, [
+			'POST /echo HTTP/1.1\r\n' +
+			'Host: localhost\r\n' +
+			'Transfer-Encoding: chunked\r\n' +
+			'Connection: close\r\n\r\n' +
+			'fffffffffffffffff\r\n',
+		]);
+		assert.match(badHex, /^HTTP\/1\.1 400 Bad Request/);
+
+		// Malformed Host rejected with 400 without crashing server
+		const badHost = await rawExchange(port, [
+			'GET /ok HTTP/1.1\r\nHost: bad host\r\nConnection: close\r\n\r\n',
+		]);
+		assert.match(badHost, /^HTTP\/1\.1 400 Bad Request/);
+	} finally {
+		await server.close();
+	}
+});
+
+test('Response rejects CRLF/NUL injection and never emits both TE and CL', () => {
+	const makeResp = () => {
+		const chunks = [];
+		const fakeSocket = { write(d) { chunks.push(String(d)); }, end(d) { if (d) chunks.push(String(d)); } };
+		const fakeReq = { version: 1.1, connection: 'close', server: { config: { keep_alive: { timeout: 1000 } } } };
+		return { resp: new nodehttp.Response(fakeReq, fakeSocket), chunks };
+	};
+
+	const r1 = makeResp();
+	r1.resp.headers['x-inject'] = 'ok\r\nSet-Cookie: evil=1';
+	assert.throws(() => r1.resp.end('hi'), /Invalid header value/);
+	assert.equal(r1.resp.head_sent, false);
+
+	const r2 = makeResp();
+	r2.resp.headers['bad\r\nname'] = 'ok';
+	assert.throws(() => r2.resp.end('hi'), /Invalid header name/);
+
+	const r3 = makeResp();
+	r3.resp.headers['x-nul'] = 'a\0b';
+	assert.throws(() => r3.resp.end('hi'), /Invalid header value/);
+
+	// Setting both TE and CL must never emit both on the wire
+	const r4 = makeResp();
+	r4.resp.headers['transfer-encoding'] = 'chunked';
+	r4.resp.headers['content-length'] = 2;
+	r4.resp.end('hi');
+	const wire = r4.chunks.join('');
+	assert.match(wire, /content-length: 2\r\n/i);
+	assert.doesNotMatch(wire, /transfer-encoding:/i);
+});
+
+test('Server shallow-merges keep_alive config defaults', async () => {
+	const s1 = await startServer({ native: false, keep_alive: { requests: 50 } });
+	try {
+		assert.equal(s1.server.config.keep_alive.requests, 50);
+		assert.equal(s1.server.config.keep_alive.timeout, 8000);
+	} finally {
+		await s1.server.close();
+	}
+
+	const s2 = await startServer({ native: false, keep_alive: { timeout: 3000 } });
+	try {
+		assert.equal(s2.server.config.keep_alive.timeout, 3000);
+		assert.equal(s2.server.config.keep_alive.requests, 1000);
+	} finally {
+		await s2.server.close();
+	}
+});
+
+test('Route throw returns 500 before head_sent and destroys socket after head_sent', async () => {
+	const origErr = console.error;
+	console.error = () => {};
+	const { server, port } = await startServer({ native: false });
+	try {
+		server.get('/sync-boom', () => {
+			throw new Error('sync boom');
+		});
+		server.get('/async-boom', async () => {
+			await new Promise(r => setTimeout(r, 5));
+			throw new Error('async boom');
+		});
+		server.get('/half-boom', (req, res) => {
+			res.write('partial');
+			throw new Error('after head');
+		});
+
+		const rSync = await rawExchange(port, [
+			'GET /sync-boom HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n',
+		]);
+		assert.match(rSync, /^HTTP\/1\.1 500 Internal Server Error/);
+
+		const rAsync = await rawExchange(port, [
+			'GET /async-boom HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n',
+		]);
+		assert.match(rAsync, /^HTTP\/1\.1 500 Internal Server Error/);
+
+		// After head_sent, socket must be destroyed cleanly (not hung)
+		const halfClosed = await new Promise((resolve, reject) => {
+			const sock = net.connect({ host: '127.0.0.1', port });
+			let got = '';
+			sock.on('data', d => { got += d.toString('utf8'); });
+			sock.on('error', () => resolve(got));
+			sock.on('close', () => resolve(got));
+			sock.on('connect', () => {
+				sock.write('GET /half-boom HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n');
+			});
+		});
+		assert.ok(halfClosed.includes('partial'));
+		assert.ok(!halfClosed.includes('0\r\n\r\n'));
+	} finally {
+		await server.close();
+		console.error = origErr;
+	}
+});
+
+test('Pipelined async requests respond strictly in order without interleaving', async () => {
+	const { server, port } = await startServer({ native: false });
+	try {
+		server.get('/order', async (req, res) => {
+			const id = req.url.searchParams.get('id');
+			const delay = id === '1' ? 40 : 1;
+			await new Promise(r => setTimeout(r, delay));
+			res.end('resp:' + id);
+		});
+
+		const raw = await rawExchange(port, [
+			'GET /order?id=1 HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n' +
+			'GET /order?id=2 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n',
+		]);
+
+		const parts = raw.split('HTTP/1.1 ').slice(1).map(p => 'HTTP/1.1 ' + p);
+		assert.equal(parts.length, 2);
+		assert.ok(parts[0].endsWith('resp:1'), `expected first response to be resp:1, got: ${parts[0]}`);
+		assert.ok(parts[1].endsWith('resp:2'), `expected second response to be resp:2, got: ${parts[1]}`);
+	} finally {
+		await server.close();
+	}
+});
+
+test('Custom server preserves pipelined WS frame sent in same TCP packet as upgrade', async () => {
+	const { server, port } = await startServer({ native: false });
+	try {
+		server.ws('/echo', ws => {
+			ws.on('message', buf => ws.send(buf.toString()));
+		});
+
+		const wsKey = crypto.randomBytes(16).toString('base64');
+		const payload = Buffer.from('pipelined-ws-frame', 'utf8');
+		const mask = Buffer.from([0x21, 0x43, 0x65, 0x87]);
+		const maskedPayload = Buffer.alloc(payload.length);
+		for (let i = 0; i < payload.length; i++) {
+			maskedPayload[i] = payload[i] ^ mask[i & 3];
+		}
+		const clientFrame = Buffer.concat([
+			Buffer.from([0x81, 0x80 | payload.length]),
+			mask,
+			maskedPayload,
+		]);
+		const upgradeReq = Buffer.from(
+			'GET /echo HTTP/1.1\r\n' +
+			'Host: localhost\r\n' +
+			'Upgrade: websocket\r\n' +
+			'Connection: Upgrade\r\n' +
+			'Sec-WebSocket-Key: ' + wsKey + '\r\n' +
+			'Sec-WebSocket-Version: 13\r\n\r\n'
+		);
+
+		// Send HTTP Upgrade + first WS frame in a single TCP write
+		const wsSocket = net.connect({ host: '127.0.0.1', port });
+		const echoed = await new Promise((resolve, reject) => {
+			let buf = Buffer.alloc(0);
+			let upgraded = false;
+			wsSocket.on('error', reject);
+			wsSocket.on('connect', () => {
+				wsSocket.write(Buffer.concat([upgradeReq, clientFrame]));
+			});
+			wsSocket.on('data', chunk => {
+				buf = Buffer.concat([buf, chunk]);
+				if (!upgraded) {
+					const sep = buf.indexOf('\r\n\r\n');
+					if (sep === -1) return;
+					const head = buf.subarray(0, sep).toString('utf8');
+					assert.match(head, /^HTTP\/1\.1 101 /);
+					upgraded = true;
+					buf = buf.subarray(sep + 4);
+				}
+				if (upgraded && buf.length >= 2) {
+					const len = buf[1] & 0x7f;
+					if (buf.length >= 2 + len) {
+						resolve(buf.subarray(2, 2 + len).toString('utf8'));
+					}
+				}
+			});
+		});
+		wsSocket.destroy();
+		assert.equal(echoed, 'pipelined-ws-frame');
+	} finally {
+		await server.close();
 	}
 });

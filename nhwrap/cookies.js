@@ -3,7 +3,7 @@
 
 class CookieStore {
 	constructor(value){
-		this.value = {};
+		this.value = Object.create(null);
 
 		this.read(value);
 
@@ -11,7 +11,9 @@ class CookieStore {
 		this.modifications = [];
 	}
 	read(value){
-		Object.assign(this.value, CookieStore.parse_object(value, true));
+		if(typeof value === 'string' && value){
+			Object.assign(this.value, CookieStore.parse_object(value, true));
+		}
 	}
 	equals_cookie(c1, c2){
 		if(!c1 || !c2)return false;
@@ -22,26 +24,23 @@ class CookieStore {
 		return c1.name === c2.name;
 	}
 	get(cookie){
-		for(const c of Object.keys(this.value)){
-			if(this.equals_cookie(cookie, this.value[c]))return Object.assign({}, this.value[c]);
-		}
+		const name = typeof cookie === 'string' ? cookie : (cookie && typeof cookie === 'object' ? cookie.name : undefined);
+		if(typeof name !== 'string')return undefined;
+		const entry = this.value[name];
+		return entry !== undefined ? Object.assign({}, entry) : undefined;
 	}
 	getAll(cookie){
-		const found = [];
-
-		for(const c of Object.keys(this.value)){
-			if(this.equals_cookie(cookie, this.value[c]))found.push(Object.assign({}, this.value[c]));
-		}
-
-		return found.length ? found : undefined;
+		const name = typeof cookie === 'string' ? cookie : (cookie && typeof cookie === 'object' ? cookie.name : undefined);
+		if(typeof name !== 'string')return undefined;
+		const entry = this.value[name];
+		return entry !== undefined ? [ Object.assign({}, entry) ] : undefined;
 	}
 	delete(cookie){
-		for(const c of Object.keys(this.value)){
-			if(this.equals_cookie(cookie, this.value[c])){
-				delete this.value[c];
-				this.modifications.push(`${c}=;`);
-				break;
-			}
+		const name = typeof cookie === 'string' ? cookie : (cookie && typeof cookie === 'object' ? cookie.name : undefined);
+		if(typeof name !== 'string')return;
+		if(this.value[name] !== undefined){
+			delete this.value[name];
+			this.modifications.push(`${name}=;`);
 		}
 	}
 	set(name, value, options){

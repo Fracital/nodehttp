@@ -17,12 +17,16 @@ var size = {
 	},
 };
 
-echo(safeJson((await Promise.all((await fs.promises.readdir(folder)).map(async (file, stat) => [
-	path.basename(file),
-	encodeURIComponent(file),
-	(stat = await fs.promises.stat(path.resolve(folder, file))).isDirectory(),
-	stat.size,
-	size.format(stat.size, true),
-	stat.mtimeMs,
-	new Date(stat.mtimeMs).toLocaleString(),
-]))).sort((a, b) => a[2] !== b[2] ? (a[2] ? -1 : 1) : a[0].localeCompare(b[0]))));?>.forEach(a=>e(...a))</script></body></html>
+echo(safeJson((await Promise.all((await fs.promises.readdir(folder)).map(async file => {
+	const stat = await fs.promises.stat(path.resolve(folder, file)).catch(() => null);
+	if(!stat)return null;
+	return [
+		path.basename(file),
+		encodeURIComponent(file),
+		stat.isDirectory(),
+		stat.size,
+		size.format(stat.size, true),
+		stat.mtimeMs,
+		new Date(stat.mtimeMs).toLocaleString(),
+	];
+}))).filter(Boolean).sort((a, b) => a[2] !== b[2] ? (a[2] ? -1 : 1) : a[0].localeCompare(b[0]))));?>.forEach(a=>e(...a))</script></body></html>

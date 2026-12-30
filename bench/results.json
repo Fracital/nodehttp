@@ -1,0 +1,1367 @@
+{
+  "meta": {
+    "timestamp": "2026-12-30T21:22:26.527Z",
+    "date": "2026-12-30",
+    "nodeVersion": "v24.24.0",
+    "kernel": "6.19.10-300.fc44.x86_64",
+    "platform": "linux 6.19.10-300.fc44.x86_64 x64",
+    "cpuModel": "12th Gen Intel(R) Core(TM) i7-1265U",
+    "cpuCount": 12,
+    "loadavgStart": [
+      14.12,
+      11.62,
+      10.43
+    ],
+    "loadavgEnd": [
+      13.74,
+      12.03,
+      10.66
+    ],
+    "staticFileBytes": 4100,
+    "packages": {
+      "nodehttp": {
+        "name": "@sysce/nodehttp",
+        "version": "1.9.2",
+        "directDeps": 0,
+        "transitiveDeps": 0
+      },
+      "express": {
+        "name": "express",
+        "version": "5.3.0",
+        "directDeps": 28,
+        "transitiveDeps": 64
+      },
+      "fastify": {
+        "name": "fastify",
+        "version": "5.12.5",
+        "directDeps": 15,
+        "transitiveDeps": 45
+      },
+      "hono": {
+        "name": "hono",
+        "version": "4.13.16",
+        "directDeps": 0,
+        "transitiveDeps": 0
+      },
+      "honoNodeServer": {
+        "name": "@hono/node-server",
+        "version": "2.1.6",
+        "directDeps": 0,
+        "transitiveDeps": 0
+      },
+      "ws": {
+        "name": "ws",
+        "version": "8.23.2",
+        "directDeps": 0,
+        "transitiveDeps": 0
+      }
+    },
+    "config": {
+      "rounds": 3,
+      "connections": 16,
+      "httpWarmup": 100,
+      "httpReqs": 5000,
+      "httpMaxDurationMs": 2500,
+      "wsWarmup": 32,
+      "wsMsgs": 2000,
+      "wsPayloadBytes": 1024,
+      "subBenchTimeoutMs": 15000
+    },
+    "totalWallSeconds": 61.95
+  },
+  "http": {
+    "a": {
+      "name": "Bench A: Plaintext GET /ping",
+      "path": "/ping",
+      "targets": {
+        "nodehttp-custom": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 508.76748999999984,
+              "reqPerSec": 9827.671968584316,
+              "p50Ms": 1.087001999999984,
+              "p99Ms": 6.58456799999999
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 298.13484400000016,
+              "reqPerSec": 16770.93469826022,
+              "p50Ms": 0.863746999999421,
+              "p99Ms": 2.1114330000000336
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 231.30791200000021,
+              "reqPerSec": 21616.20826874264,
+              "p50Ms": 0.7597760000007838,
+              "p99Ms": 1.8350550000013754
+            }
+          ],
+          "medianReqPerSec": 16770.9,
+          "medianP50Ms": 0.864,
+          "medianP99Ms": 2.111,
+          "totalErrors": 0
+        },
+        "nodehttp-native": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 814.9079340000001,
+              "reqPerSec": 6135.6624366845335,
+              "p50Ms": 2.082308000000012,
+              "p99Ms": 8.880935000000136
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 449.14837499999976,
+              "reqPerSec": 11132.178759413307,
+              "p50Ms": 1.4042749999998705,
+              "p99Ms": 3.1437839999998687
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 489.7004539999998,
+              "reqPerSec": 10210.32339087846,
+              "p50Ms": 1.3486720000000787,
+              "p99Ms": 5.510929999998552
+            }
+          ],
+          "medianReqPerSec": 10210.3,
+          "medianP50Ms": 1.404,
+          "medianP99Ms": 5.511,
+          "totalErrors": 0
+        },
+        "node-http": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 370.89221099999986,
+              "reqPerSec": 13481.005671483357,
+              "p50Ms": 0.971136000000115,
+              "p99Ms": 4.869306000000051
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 373.1561099999999,
+              "reqPerSec": 13399.21782333941,
+              "p50Ms": 1.0660280000001876,
+              "p99Ms": 3.9585929999993823
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 497.17478800000026,
+              "reqPerSec": 10056.825327192571,
+              "p50Ms": 1.5049980000003416,
+              "p99Ms": 4.329396999999517
+            }
+          ],
+          "medianReqPerSec": 13399.2,
+          "medianP50Ms": 1.066,
+          "medianP99Ms": 4.329,
+          "totalErrors": 0
+        },
+        "fastify": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 828.9739829999999,
+              "reqPerSec": 6031.552379853158,
+              "p50Ms": 2.156039999999848,
+              "p99Ms": 9.507146999999804
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 403.5767800000003,
+              "reqPerSec": 12389.216247773214,
+              "p50Ms": 1.2244449999998324,
+              "p99Ms": 3.3506939999997485
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 325.54354199999943,
+              "reqPerSec": 15358.928545417155,
+              "p50Ms": 0.8627250000008644,
+              "p99Ms": 3.3456790000000183
+            }
+          ],
+          "medianReqPerSec": 12389.2,
+          "medianP50Ms": 1.224,
+          "medianP99Ms": 3.351,
+          "totalErrors": 0
+        },
+        "hono": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 977.9688580000002,
+              "reqPerSec": 5112.637236961996,
+              "p50Ms": 1.5524740000000747,
+              "p99Ms": 19.160461999999825
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 367.7276950000005,
+              "reqPerSec": 13597.01776065573,
+              "p50Ms": 1.1018640000002051,
+              "p99Ms": 2.8283689999998387
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 400.1784580000003,
+              "reqPerSec": 12494.425674457458,
+              "p50Ms": 1.1421799999989162,
+              "p99Ms": 2.956666000000041
+            }
+          ],
+          "medianReqPerSec": 12494.4,
+          "medianP50Ms": 1.142,
+          "medianP99Ms": 2.957,
+          "totalErrors": 0
+        },
+        "express": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 693.5336689999995,
+              "reqPerSec": 7209.455320618333,
+              "p50Ms": 2.116837999999916,
+              "p99Ms": 4.521432000000459
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 447.2538059999997,
+              "reqPerSec": 11179.334715376359,
+              "p50Ms": 1.4562970000006317,
+              "p99Ms": 4.720492000000377
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 507.1231000000007,
+              "reqPerSec": 9859.539034999574,
+              "p50Ms": 1.5124589999995806,
+              "p99Ms": 4.18469499999992
+            }
+          ],
+          "medianReqPerSec": 9859.5,
+          "medianP50Ms": 1.512,
+          "medianP99Ms": 4.521,
+          "totalErrors": 0
+        }
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": [
+            "nodehttp-custom",
+            "nodehttp-native",
+            "node-http",
+            "fastify",
+            "hono",
+            "express"
+          ],
+          "loadavgStart": [
+            14.36,
+            11.71,
+            10.47
+          ],
+          "loadavgEnd": [
+            13.93,
+            11.66,
+            10.46
+          ]
+        },
+        {
+          "round": 2,
+          "order": [
+            "node-http",
+            "fastify",
+            "hono",
+            "express",
+            "nodehttp-custom",
+            "nodehttp-native"
+          ],
+          "loadavgStart": [
+            13.93,
+            11.66,
+            10.46
+          ],
+          "loadavgEnd": [
+            13.93,
+            11.66,
+            10.46
+          ]
+        },
+        {
+          "round": 3,
+          "order": [
+            "hono",
+            "express",
+            "nodehttp-custom",
+            "nodehttp-native",
+            "node-http",
+            "fastify"
+          ],
+          "loadavgStart": [
+            13.93,
+            11.66,
+            10.46
+          ],
+          "loadavgEnd": [
+            13.61,
+            11.63,
+            10.46
+          ]
+        }
+      ]
+    },
+    "b": {
+      "name": "Bench B: JSON GET /json",
+      "path": "/json",
+      "targets": {
+        "nodehttp-custom": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 392.54766799999925,
+              "reqPerSec": 12737.306593807123,
+              "p50Ms": 0.992366000000402,
+              "p99Ms": 3.872318000001542
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 293.816136999998,
+              "reqPerSec": 17017.44516503542,
+              "p50Ms": 0.8485249999976077,
+              "p99Ms": 2.06654300000082
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 305.92599699999846,
+              "reqPerSec": 16343.821868790134,
+              "p50Ms": 0.8505919999988691,
+              "p99Ms": 2.5199439999996684
+            }
+          ],
+          "medianReqPerSec": 16343.8,
+          "medianP50Ms": 0.851,
+          "medianP99Ms": 2.52,
+          "totalErrors": 0
+        },
+        "nodehttp-native": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 660.1710660000008,
+              "reqPerSec": 7573.794517071419,
+              "p50Ms": 1.7963049999998475,
+              "p99Ms": 6.556480999999621
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 476.35155499999746,
+              "reqPerSec": 10496.449413291044,
+              "p50Ms": 1.5130409999983385,
+              "p99Ms": 3.4393349999991187
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 514.7328630000011,
+              "reqPerSec": 9713.776522560964,
+              "p50Ms": 1.4340530000008584,
+              "p99Ms": 4.5571210000016436
+            }
+          ],
+          "medianReqPerSec": 9713.8,
+          "medianP50Ms": 1.513,
+          "medianP99Ms": 4.557,
+          "totalErrors": 0
+        },
+        "node-http": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 451.38994300000013,
+              "reqPerSec": 11076.897209471055,
+              "p50Ms": 1.1433589999996912,
+              "p99Ms": 4.995805000000473
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 246.34477999999945,
+              "reqPerSec": 20296.756440302943,
+              "p50Ms": 0.9692109999996319,
+              "p99Ms": 2.240125000000262
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 311.6552499999998,
+              "reqPerSec": 16043.368433549582,
+              "p50Ms": 0.8894319999999425,
+              "p99Ms": 6.264080000000831
+            }
+          ],
+          "medianReqPerSec": 16043.4,
+          "medianP50Ms": 0.969,
+          "medianP99Ms": 4.996,
+          "totalErrors": 0
+        },
+        "fastify": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 591.542453,
+              "reqPerSec": 8452.478726831125,
+              "p50Ms": 1.6157919999986916,
+              "p99Ms": 7.613597999999911
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 473.9152090000007,
+              "reqPerSec": 10550.410506027867,
+              "p50Ms": 1.300548000001072,
+              "p99Ms": 3.850715999999011
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 401.81766300000163,
+              "reqPerSec": 12443.454980723383,
+              "p50Ms": 1.0232519999990473,
+              "p99Ms": 4.785714000001462
+            }
+          ],
+          "medianReqPerSec": 10550.4,
+          "medianP50Ms": 1.301,
+          "medianP99Ms": 4.786,
+          "totalErrors": 0
+        },
+        "hono": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 516.19355,
+              "reqPerSec": 9686.2891835824,
+              "p50Ms": 1.4225660000010976,
+              "p99Ms": 4.549423999998908
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 455.57395499999984,
+              "reqPerSec": 10975.166479830923,
+              "p50Ms": 1.3011700000006385,
+              "p99Ms": 3.079514000000927
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 438.9413599999971,
+              "reqPerSec": 11391.04321360838,
+              "p50Ms": 1.2773919999999634,
+              "p99Ms": 3.9834529999970982
+            }
+          ],
+          "medianReqPerSec": 10975.2,
+          "medianP50Ms": 1.301,
+          "medianP99Ms": 3.983,
+          "totalErrors": 0
+        },
+        "express": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 696.2340949999998,
+              "reqPerSec": 7181.492598405428,
+              "p50Ms": 2.1004489999995712,
+              "p99Ms": 7.702768999999535
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 592.168873999999,
+              "reqPerSec": 8443.53734134295,
+              "p50Ms": 1.7583210000011604,
+              "p99Ms": 3.698964999999589
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 581.4911170000014,
+              "reqPerSec": 8598.583630642097,
+              "p50Ms": 1.732707000002847,
+              "p99Ms": 3.7666040000003704
+            }
+          ],
+          "medianReqPerSec": 8443.5,
+          "medianP50Ms": 1.758,
+          "medianP99Ms": 3.767,
+          "totalErrors": 0
+        }
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": [
+            "nodehttp-custom",
+            "nodehttp-native",
+            "node-http",
+            "fastify",
+            "hono",
+            "express"
+          ],
+          "loadavgStart": [
+            13.61,
+            11.63,
+            10.46
+          ],
+          "loadavgEnd": [
+            13.61,
+            11.63,
+            10.46
+          ]
+        },
+        {
+          "round": 2,
+          "order": [
+            "node-http",
+            "fastify",
+            "hono",
+            "express",
+            "nodehttp-custom",
+            "nodehttp-native"
+          ],
+          "loadavgStart": [
+            13.61,
+            11.63,
+            10.46
+          ],
+          "loadavgEnd": [
+            13.16,
+            11.57,
+            10.45
+          ]
+        },
+        {
+          "round": 3,
+          "order": [
+            "hono",
+            "express",
+            "nodehttp-custom",
+            "nodehttp-native",
+            "node-http",
+            "fastify"
+          ],
+          "loadavgStart": [
+            13.16,
+            11.57,
+            10.45
+          ],
+          "loadavgEnd": [
+            13.16,
+            11.57,
+            10.45
+          ]
+        }
+      ]
+    },
+    "c": {
+      "name": "Bench C: 20 routes + wildcard (GET /route-19)",
+      "path": "/route-19",
+      "targets": {
+        "nodehttp-custom": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 363.72453600000154,
+              "reqPerSec": 13746.66679071653,
+              "p50Ms": 0.9746020000020508,
+              "p99Ms": 3.0664660000002186
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 378.7817409999989,
+              "reqPerSec": 13200.213893097913,
+              "p50Ms": 0.9800660000000789,
+              "p99Ms": 3.8165569999982836
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 795.9108059999999,
+              "reqPerSec": 6282.11096307191,
+              "p50Ms": 1.869978999999148,
+              "p99Ms": 9.29398399999991
+            }
+          ],
+          "medianReqPerSec": 13200.2,
+          "medianP50Ms": 0.98,
+          "medianP99Ms": 3.817,
+          "totalErrors": 0
+        },
+        "nodehttp-native": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 616.841543999999,
+              "reqPerSec": 8105.809423238212,
+              "p50Ms": 1.7471810000024561,
+              "p99Ms": 4.737128000000666
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 510.1161229999998,
+              "reqPerSec": 9801.689800735825,
+              "p50Ms": 1.5958140000002459,
+              "p99Ms": 6.366882000002079
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1132.5318769999976,
+              "reqPerSec": 4414.886769672807,
+              "p50Ms": 3.175788000000466,
+              "p99Ms": 13.015873000000283
+            }
+          ],
+          "medianReqPerSec": 8105.8,
+          "medianP50Ms": 1.747,
+          "medianP99Ms": 6.367,
+          "totalErrors": 0
+        },
+        "node-http": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 353.0860250000005,
+              "reqPerSec": 14160.854992774048,
+              "p50Ms": 0.9371570000002976,
+              "p99Ms": 2.867513000001054
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 553.3048000000017,
+              "reqPerSec": 9036.610562568741,
+              "p50Ms": 1.1261889999987034,
+              "p99Ms": 7.485430999997334
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1221.3017529999997,
+              "reqPerSec": 4093.992322305298,
+              "p50Ms": 2.414873000001535,
+              "p99Ms": 22.021701999998186
+            }
+          ],
+          "medianReqPerSec": 9036.6,
+          "medianP50Ms": 1.126,
+          "medianP99Ms": 7.485,
+          "totalErrors": 0
+        },
+        "fastify": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 443.71152900000016,
+              "reqPerSec": 11268.582565949055,
+              "p50Ms": 1.193395000002056,
+              "p99Ms": 5.503716999999597
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 970.3215389999968,
+              "reqPerSec": 5152.931063606964,
+              "p50Ms": 2.747819000000163,
+              "p99Ms": 8.751516999996966
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1388.2821070000027,
+              "reqPerSec": 3601.57346607651,
+              "p50Ms": 4.3600250000017695,
+              "p99Ms": 18.504894000001514
+            }
+          ],
+          "medianReqPerSec": 5152.9,
+          "medianP50Ms": 2.748,
+          "medianP99Ms": 8.752,
+          "totalErrors": 0
+        },
+        "hono": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 393.4423569999999,
+              "reqPerSec": 12708.341923642962,
+              "p50Ms": 1.2607840000018768,
+              "p99Ms": 3.0557279999993625
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 650.3797229999982,
+              "reqPerSec": 7687.816552669515,
+              "p50Ms": 1.4632060000003548,
+              "p99Ms": 14.480940000001283
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 474.2974719999984,
+              "reqPerSec": 10541.907337005618,
+              "p50Ms": 1.3287909999999101,
+              "p99Ms": 6.91475999999966
+            }
+          ],
+          "medianReqPerSec": 10541.9,
+          "medianP50Ms": 1.329,
+          "medianP99Ms": 6.915,
+          "totalErrors": 0
+        },
+        "express": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 710.256306000003,
+              "reqPerSec": 7039.712224673975,
+              "p50Ms": 2.2558480000006966,
+              "p99Ms": 7.492032999998628
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 733.7939019999976,
+              "reqPerSec": 6813.902359194061,
+              "p50Ms": 2.205033000002004,
+              "p99Ms": 6.931485000000976
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 651.517871,
+              "reqPerSec": 7674.3865710477185,
+              "p50Ms": 1.913354000000254,
+              "p99Ms": 6.651040999997349
+            }
+          ],
+          "medianReqPerSec": 7039.7,
+          "medianP50Ms": 2.205,
+          "medianP99Ms": 6.931,
+          "totalErrors": 0
+        }
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": [
+            "nodehttp-custom",
+            "nodehttp-native",
+            "node-http",
+            "fastify",
+            "hono",
+            "express"
+          ],
+          "loadavgStart": [
+            12.91,
+            11.55,
+            10.44
+          ],
+          "loadavgEnd": [
+            12.91,
+            11.55,
+            10.44
+          ]
+        },
+        {
+          "round": 2,
+          "order": [
+            "node-http",
+            "fastify",
+            "hono",
+            "express",
+            "nodehttp-custom",
+            "nodehttp-native"
+          ],
+          "loadavgStart": [
+            12.91,
+            11.55,
+            10.44
+          ],
+          "loadavgEnd": [
+            13.08,
+            11.6,
+            10.47
+          ]
+        },
+        {
+          "round": 3,
+          "order": [
+            "hono",
+            "express",
+            "nodehttp-custom",
+            "nodehttp-native",
+            "node-http",
+            "fastify"
+          ],
+          "loadavgStart": [
+            13.08,
+            11.6,
+            10.47
+          ],
+          "loadavgEnd": [
+            14.11,
+            11.84,
+            10.55
+          ]
+        }
+      ]
+    },
+    "d": {
+      "name": "Bench D: Static 4 KiB HTML (/index.html)",
+      "path": "/index.html",
+      "targets": {
+        "nodehttp-custom": {
+          "rounds": [
+            {
+              "completed": 3306,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 2504.759831000003,
+              "reqPerSec": 1319.8870243300369,
+              "p50Ms": 10.197244000002684,
+              "p99Ms": 35.84051100000215
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 393.2202830000024,
+              "reqPerSec": 12715.51905169645,
+              "p50Ms": 1.0192360000000917,
+              "p99Ms": 4.840165999994497
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1060.650443999999,
+              "reqPerSec": 4714.088442883832,
+              "p50Ms": 3.2072789999947418,
+              "p99Ms": 8.120291999999608
+            }
+          ],
+          "medianReqPerSec": 4714.1,
+          "medianP50Ms": 3.207,
+          "medianP99Ms": 8.12,
+          "totalErrors": 0
+        },
+        "nodehttp-native": {
+          "rounds": [
+            {
+              "completed": 3738,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 2501.840974999999,
+              "reqPerSec": 1494.099759877824,
+              "p50Ms": 8.889244999998482,
+              "p99Ms": 41.62746400000469
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1418.5410640000046,
+              "reqPerSec": 3524.74815632125,
+              "p50Ms": 4.909785000003467,
+              "p99Ms": 9.167434999995749
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1011.4091160000025,
+              "reqPerSec": 4943.597917897338,
+              "p50Ms": 3.333612999995239,
+              "p99Ms": 5.735636000004888
+            }
+          ],
+          "medianReqPerSec": 3524.7,
+          "medianP50Ms": 4.91,
+          "medianP99Ms": 9.167,
+          "totalErrors": 0
+        },
+        "node-http": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1193.3107789999995,
+              "reqPerSec": 4190.023326689487,
+              "p50Ms": 2.976396999998542,
+              "p99Ms": 11.225275999997393
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 728.778489999997,
+              "reqPerSec": 6860.795246577627,
+              "p50Ms": 2.268301000003703,
+              "p99Ms": 3.7200059999959194
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 712.8366620000015,
+              "reqPerSec": 7014.229579566699,
+              "p50Ms": 2.2323069999984,
+              "p99Ms": 3.5446549999978743
+            }
+          ],
+          "medianReqPerSec": 6860.8,
+          "medianP50Ms": 2.268,
+          "medianP99Ms": 3.72,
+          "totalErrors": 0
+        },
+        "fastify": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 920.3215060000002,
+              "reqPerSec": 5432.884016512376,
+              "p50Ms": 2.8700210000024526,
+              "p99Ms": 14.404212999994343
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 575.3193949999986,
+              "reqPerSec": 8690.824685303738,
+              "p50Ms": 1.1776570000001811,
+              "p99Ms": 4.4839759999958915
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1075.5173519999953,
+              "reqPerSec": 4648.925459642442,
+              "p50Ms": 3.3073090000034426,
+              "p99Ms": 5.953377999998338
+            }
+          ],
+          "medianReqPerSec": 5432.9,
+          "medianP50Ms": 2.87,
+          "medianP99Ms": 5.953,
+          "totalErrors": 0
+        },
+        "hono": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1891.8151419999995,
+              "reqPerSec": 2642.9643621067926,
+              "p50Ms": 5.663677999997162,
+              "p99Ms": 16.88395400000445
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1729.8751180000036,
+              "reqPerSec": 2890.382055891268,
+              "p50Ms": 4.981424999998126,
+              "p99Ms": 12.205075999998371
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1425.0454640000025,
+              "reqPerSec": 3508.6599875665374,
+              "p50Ms": 4.530293999996502,
+              "p99Ms": 12.26588300000003
+            }
+          ],
+          "medianReqPerSec": 2890.4,
+          "medianP50Ms": 4.981,
+          "medianP99Ms": 12.266,
+          "totalErrors": 0
+        },
+        "express": {
+          "rounds": [
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1599.4918780000007,
+              "reqPerSec": 3125.992741052229,
+              "p50Ms": 4.898958999998285,
+              "p99Ms": 10.530650000000605
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1246.5622930000027,
+              "reqPerSec": 4011.030999475282,
+              "p50Ms": 4.1226800000004005,
+              "p99Ms": 7.719144000002416
+            },
+            {
+              "completed": 5000,
+              "errors": 0,
+              "reconnects": 0,
+              "elapsedMs": 1439.8350310000023,
+              "reqPerSec": 3472.6200518453643,
+              "p50Ms": 4.4539700000023,
+              "p99Ms": 10.395489999995334
+            }
+          ],
+          "medianReqPerSec": 3472.6,
+          "medianP50Ms": 4.454,
+          "medianP99Ms": 10.395,
+          "totalErrors": 0
+        }
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": [
+            "nodehttp-custom",
+            "nodehttp-native",
+            "node-http",
+            "fastify",
+            "hono",
+            "express"
+          ],
+          "loadavgStart": [
+            14.11,
+            11.84,
+            10.55
+          ],
+          "loadavgEnd": [
+            15.03,
+            12.17,
+            10.68
+          ]
+        },
+        {
+          "round": 2,
+          "order": [
+            "node-http",
+            "fastify",
+            "hono",
+            "express",
+            "nodehttp-custom",
+            "nodehttp-native"
+          ],
+          "loadavgStart": [
+            15.03,
+            12.17,
+            10.68
+          ],
+          "loadavgEnd": [
+            14.7,
+            12.15,
+            10.68
+          ]
+        },
+        {
+          "round": 3,
+          "order": [
+            "hono",
+            "express",
+            "nodehttp-custom",
+            "nodehttp-native",
+            "node-http",
+            "fastify"
+          ],
+          "loadavgStart": [
+            14.7,
+            12.15,
+            10.68
+          ],
+          "loadavgEnd": [
+            13.74,
+            12.03,
+            10.66
+          ]
+        }
+      ]
+    }
+  },
+  "ws": {
+    "name": "Bench E: WebSocket echo (2000 x 1 KiB)",
+    "targets": {
+      "nodehttp-custom": {
+        "rounds": [
+          {
+            "completed": 2000,
+            "errors": 0,
+            "elapsedMs": 127.66734400000132,
+            "msgPerSec": 15665.713230471682,
+            "mibPerSec": 15.2985480766325,
+            "p50Ms": 0.7652040000029956,
+            "p99Ms": 3.037665999996534
+          },
+          {
+            "completed": 2000,
+            "errors": 0,
+            "elapsedMs": 87.97064600000158,
+            "msgPerSec": 22734.856351969545,
+            "mibPerSec": 22.202008156220256,
+            "p50Ms": 0.6708230000003823,
+            "p99Ms": 1.4658560000025318
+          },
+          {
+            "completed": 2000,
+            "errors": 0,
+            "elapsedMs": 89.85638299999846,
+            "msgPerSec": 22257.73988699316,
+            "mibPerSec": 21.73607410839176,
+            "p50Ms": 0.5438380000050529,
+            "p99Ms": 3.5413859999971464
+          }
+        ],
+        "medianMsgPerSec": 22257.7,
+        "medianMibPerSec": 21.74,
+        "medianP50Ms": 0.671,
+        "medianP99Ms": 3.038,
+        "totalErrors": 0
+      },
+      "nodehttp-native": {
+        "rounds": [
+          {
+            "completed": 2000,
+            "errors": 0,
+            "elapsedMs": 140.89996000000247,
+            "msgPerSec": 14194.468188635148,
+            "mibPerSec": 13.861785340464014,
+            "p50Ms": 0.7756139999983134,
+            "p99Ms": 3.7711009999984526
+          },
+          {
+            "completed": 2000,
+            "errors": 0,
+            "elapsedMs": 96.06422100000054,
+            "msgPerSec": 20819.405801458473,
+            "mibPerSec": 20.331450977986787,
+            "p50Ms": 0.6947090000030585,
+            "p99Ms": 1.5187460000015562
+          },
+          {
+            "completed": 2000,
+            "errors": 0,
+            "elapsedMs": 73.41149900000164,
+            "msgPerSec": 27243.688349150252,
+            "mibPerSec": 26.60516440346704,
+            "p50Ms": 0.5064339999953518,
+            "p99Ms": 1.4024900000003981
+          }
+        ],
+        "medianMsgPerSec": 20819.4,
+        "medianMibPerSec": 20.33,
+        "medianP50Ms": 0.695,
+        "medianP99Ms": 1.519,
+        "totalErrors": 0
+      },
+      "ws": {
+        "rounds": [
+          {
+            "completed": 2000,
+            "errors": 0,
+            "elapsedMs": 152.78862700000172,
+            "msgPerSec": 13089.97953100251,
+            "mibPerSec": 12.783183135744638,
+            "p50Ms": 0.974395999997796,
+            "p99Ms": 3.1042079999970156
+          },
+          {
+            "completed": 2000,
+            "errors": 0,
+            "elapsedMs": 134.03219499999977,
+            "msgPerSec": 14921.788007724586,
+            "mibPerSec": 14.572058601293543,
+            "p50Ms": 0.9846239999969839,
+            "p99Ms": 2.638732000006712
+          },
+          {
+            "completed": 2000,
+            "errors": 0,
+            "elapsedMs": 124.12669099999766,
+            "msgPerSec": 16112.570019288096,
+            "mibPerSec": 15.734931659461031,
+            "p50Ms": 0.9098599999997532,
+            "p99Ms": 1.974340000000666
+          }
+        ],
+        "medianMsgPerSec": 14921.8,
+        "medianMibPerSec": 14.57,
+        "medianP50Ms": 0.974,
+        "medianP99Ms": 2.639,
+        "totalErrors": 0
+      }
+    },
+    "rounds": [
+      {
+        "round": 1,
+        "order": [
+          "nodehttp-custom",
+          "nodehttp-native",
+          "ws"
+        ],
+        "loadavgStart": [
+          13.74,
+          12.03,
+          10.66
+        ],
+        "loadavgEnd": [
+          13.74,
+          12.03,
+          10.66
+        ]
+      },
+      {
+        "round": 2,
+        "order": [
+          "nodehttp-native",
+          "ws",
+          "nodehttp-custom"
+        ],
+        "loadavgStart": [
+          13.74,
+          12.03,
+          10.66
+        ],
+        "loadavgEnd": [
+          13.74,
+          12.03,
+          10.66
+        ]
+      },
+      {
+        "round": 3,
+        "order": [
+          "ws",
+          "nodehttp-custom",
+          "nodehttp-native"
+        ],
+        "loadavgStart": [
+          13.74,
+          12.03,
+          10.66
+        ],
+        "loadavgEnd": [
+          13.74,
+          12.03,
+          10.66
+        ]
+      }
+    ]
+  }
+}

@@ -15,12 +15,20 @@ Lightweight Express alternative for Node.js with custom and native HTTP/HTTPS
 servers, middleware, static and template serving, and bundled WebSockets.
 
 Built by [Fracital](https://github.com/Fracital) and published as
-[`@sysce/nodehttp`](https://www.npmjs.com/package/@sysce/nodehttp). On Node 20+,
-zero external dependencies are required at runtime.
+[`@sysce/nodehttp`](https://www.npmjs.com/package/@sysce/nodehttp). Zero
+runtime dependencies on Node 20+.
+
+## Status
+
+`1.9.x` is the maintenance line for `@sysce/nodehttp`. There will not be a
+`2.0.0` release or major new features. For active HTTP, WebSocket, and QUIC
+development in C11, migrate to [holyWisp](https://github.com/Fracital/holyWisp).
 
 ## Documentation
 
-- [API reference](./api.md): every export, option, method, and 1.9.1 behavior note
+- [API reference](./api.md): every export, option, method, and 1.9.2 behavior note
+- [Benchmarks](./BENCHMARKS.md): 3-round paired rotated HTTP and WebSocket results against Express, Fastify, Hono, `node:http`, and `ws`
+- [Why nodehttp](#why-nodehttp): dependency footprint, included features, and benchmark summary
 - [Installation](#installation): `holywisp` CLI and legacy npm install
 - [Quick start](#quick-start): minimal HTTP server with JSON parsing and static files
 - [Examples](#examples): click counter, cookies, middleware, WebSockets, templates, HTTPS
@@ -31,11 +39,44 @@ zero external dependencies are required at runtime.
 
 - Express-style routing (`get`, `post`, `use`, `all`, `ws`, and all 35 HTTP/WebDAV methods in `reader.js`).
 - Two server modes: a custom HTTP/1.0 and HTTP/1.1 parser on `net`/`tls` (`native: false`, default) or Node's built-in `http`/`https` modules (`native: true`).
-- Built-in WebSocket route handling via `server.ws(...)`, backed by the bundled RFC 6455 stack in `lib/`.
-- Static file serving (`nodehttp.static`) with MIME lookup, ETag, `last-modified`, `max-age`, dotfile rules, and streaming compression (`gzip`, `deflate`, `br`).
+- Built-in WebSocket route handling via `server.ws(...)` in both `native: false` and `native: true` modes, backed by the bundled RFC 6455 stack in `lib/`.
+- Static file serving (`nodehttp.static`) with MIME lookup, ETag, `last-modified`, `max-age`, dotfile rules, single-range HTTP `Range` (`206` / `416`), and compression (`gzip`, `deflate`, `br`) for `< 6 MB` compressible files and `>= 6 MB` streams.
 - Executable templates (`<?js ... ?>` and `<?= ... ?>`) for `.php` and `.jhtml` files by default.
 - Directory listings via `nodehttp.listing(folder)`.
-- Case-insensitive `Headers`, `CookieStore`, GMT date helpers (`nodehttp.date`), and `nodehttp.fetch` (`globalThis.fetch` on Node 20+, with `node-fetch` fallback).
+- Case-insensitive `Headers`, `CookieStore`, GMT date helpers (`nodehttp.date`), and `nodehttp.fetch` (`globalThis.fetch`).
+
+## Why nodehttp
+
+- **Zero runtime dependencies on Node 20+**: `@sysce/nodehttp` installs 0 direct and 0 transitive runtime packages, compared to 28 direct / 64 transitive in Express 5.3.0 and 15 direct / 45 transitive in Fastify 5.12.5.
+- **One package for HTTP, static files, templates, and WebSockets**: HTTP/1.0 and HTTP/1.1 routing, static serving (`Range` 206/416, ETag, Brotli/gzip/deflate, 32 MiB bounded LRU file cache), `<?js` / `<?=` templates, directory listings, and RFC 6455 WebSockets are all built in without extra plugins.
+- **Top throughput in loopback benchmarks**: `nodehttp 1.9.2` (custom mode) ranks #1 across plaintext (`16,771 req/s`), JSON (`16,344 req/s`), 20-route routing (`13,200 req/s`), and WebSocket 1 KiB echo (`22,258 msg/s`) in 3-round paired rotated runs on Node `v24.24.0`.
+
+## Benchmarks
+
+Full methodology, environment details, charts, and 1.9.1 vs 1.9.2 evolution tables are in [BENCHMARKS.md](./BENCHMARKS.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./bench/charts/http-rps-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="./bench/charts/http-rps.png" />
+  <img src="./bench/charts/http-rps.png" alt="HTTP throughput comparison across nodehttp, node:http, Hono, Fastify, and Express" />
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./bench/charts/ws-echo-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="./bench/charts/ws-echo.png" />
+  <img src="./bench/charts/ws-echo.png" alt="WebSocket 1 KiB echo throughput and latency comparison across nodehttp and ws" />
+</picture>
+
+Medians of 3 paired rotated rounds on Node `v24.24.0` (16 keep-alive connections, 0 errors; best value per row in **bold**):
+
+| Workload | nodehttp 1.9.2 (custom) | node:http | hono 4.13.16 | fastify 5.12.5 | express 5.3.0 | ws 8.23.2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Plaintext `GET /ping` (req/s) | **16,771** | 13,399 | 12,494 | 12,389 | 9,860 | n/a |
+| JSON `GET /json` (req/s) | **16,344** | 16,043 | 10,975 | 10,550 | 8,444 | n/a |
+| 20-route `GET /route-19` (req/s) | **13,200** | 9,037 | 10,542 | 5,153 | 7,040 | n/a |
+| Static 4 KiB HTML (req/s) | 4,714 | **6,861** | 2,890 | 5,433 | 3,473 | n/a |
+| WebSocket 1 KiB echo (msg/s) | **22,258** | n/a | n/a | n/a | n/a | 14,922 |
+| Runtime dependencies (transitive) | **0** | 0 | 0 | 45 | 64 | 0 |
 
 ## Installation
 
@@ -321,8 +362,8 @@ server.get('/whoami', (req, res) => {
 | Transport | Node `net` / `tls` sockets (`setNoDelay(true)`) | Node `http` / `https` server |
 | HTTP parser | Incremental `reader.create_request_parser` | Node built-in HTTP parser |
 | Response writer | `Response` (corked HTTP/1.1 writes, HTTP/1.0 `content-length`) | `NativeResponseInterface` |
-| Keep-alive config | `keep_alive: { timeout: 8000, requests: 75 }` | Managed by Node `http` |
-| Request body cap | `config.max_body` or `reader.max_body` (`413` on overflow) | 10 MB cap in `HTTPNativeRequest.read_data` (`413` on overflow) |
+| Keep-alive config | `keep_alive: { timeout: 8000, requests: 1000 }` | Managed by Node `http` |
+| Request body cap | `config.max_body` or `reader.max_body` (`413` on overflow) | `config.max_body` or `reader.max_body` (`413` on overflow) |
 | WebSockets | Supported via `server.ws()` | Supported via `server.ws()` |
 | Ephemeral port & shutdown | `port: 0` and `await server.close()` | `port: 0` and `await server.close()` |
 
@@ -344,10 +385,10 @@ const nativeServer = new nodehttp.Server({
 | `static` | Static file middleware with ETag, `max_age`, compression, and `.php`/`.jhtml` execution |
 | `listing` | HTML directory listing middleware |
 | `date` | HTTP GMT date formatter, parser, and comparator |
-| `fetch` | `globalThis.fetch` on Node 20+, falling back to `node-fetch` |
+| `fetch` | Alias for `globalThis.fetch` (Node 20+ built-in) |
 | `wrap` | Wrapper map (`wrap.nodehttp` is the default request/response wrapper) |
 
-See [api.md](./api.md) for every export, option, method, and 1.9.1 behavior
+See [api.md](./api.md) for every export, option, method, and 1.9.2 behavior
 note.
 
 ## Tests and benchmarks

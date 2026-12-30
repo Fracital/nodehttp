@@ -19,7 +19,7 @@ implementation under `lib/`.
 ## Architecture map
 
 - `index.js`: public entry point. Exports `Request`, `Response`, `Router`,
-  `Server`, `wrap`, `date`, `fetch` (`node-fetch`), `listing`, and `static`.
+  `Server`, `wrap`, `date`, `fetch` (`globalThis.fetch`), `listing`, and `static`.
   Also defines `NativeResponseInterface`, `HTTPNativeRequest`,
   `HTTPExpressRequest`, and `HTTPExpressResponse` internally.
 - `reader.js`: HTTP method list (`methods`), `http_impl` symbol, URL and pattern
@@ -44,8 +44,8 @@ implementation under `lib/`.
   `lib/WebSocketClient.js`, `lib/WebSocketRequest.js`,
   `lib/WebSocketConnection.js`, `lib/WebSocketRouter.js`,
   `lib/WebSocketRouterRequest.js`, and `lib/WebSocketFrame.js`.
-- `api/index.js`: legacy JSDoc-to-Markdown script targeting `index.js` only.
-  Do not overwrite the hand-maintained `api.md` with it.
+- `BENCHMARKS.md`: canonical benchmark results and chart embeds mirrored with
+  `readme.md` (`## Benchmarks`) and rendered by `holywisp pm-build`.
 
 ## Git commits
 
@@ -76,7 +76,7 @@ em dashes, en dashes, curly quotes, or ellipsis characters.
 - Run this grep before handing off docs and fix every hit:
 
   ```sh
-  grep -rnPi '\x{2014}|\x{2013}|[\x{201C}\x{201D}\x{2018}\x{2019}\x{2026}]|\b(delve|pivotal|crucial|seamless|robust|testament|landscape|leverage|showcase|underscore|tapestry|vibrant|foster|garner|interplay|meticulous|boasts|additionally|ensuring|highlighting|empower|unlock|elevate)\b|serves as|stands as|not just|not only|in summary|in conclusion|important to note|worth noting|game.changer|cutting.edge' AGENTS.md api.md readme.md
+  grep -rnPi '\x{2014}|\x{2013}|[\x{201C}\x{201D}\x{2018}\x{2019}\x{2026}]|\b(delve|pivotal|crucial|seamless|robust|testament|landscape|leverage|showcase|underscore|tapestry|vibrant|foster|garner|interplay|meticulous|boasts|additionally|ensuring|highlighting|empower|unlock|elevate)\b|serves as|stands as|not just|not only|in summary|in conclusion|important to note|worth noting|game.changer|cutting.edge' AGENTS.md api.md readme.md BENCHMARKS.md
   ```
 
 ## Local tooling

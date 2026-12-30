@@ -4,25 +4,51 @@
 exports.days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 exports.months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+const TWO_DIGIT = new Array(60);
+for(let i = 0; i < 60; i++)TWO_DIGIT[i] = i < 10 ? '0' + i : String(i);
+
+let lastSec = -1;
+let lastStr = '';
+
 /**
 * Makes a parsable GMT string for the client
 * @param {Date|Number|String} date
 * @returns {String}
 */
 exports.format = date => {
-	if(typeof date === 'number' || typeof date === 'string')date = new Date(date);
-	if(!(date instanceof Date) || Number.isNaN(date.getTime()))return '';
+	let ms;
+	if(typeof date === 'number'){
+		if(!Number.isFinite(date))return '';
+		ms = date;
+	}else if(date instanceof Date){
+		ms = date.getTime();
+		if(Number.isNaN(ms))return '';
+	}else if(typeof date === 'string'){
+		date = new Date(date);
+		ms = date.getTime();
+		if(Number.isNaN(ms))return '';
+	}else{
+		return '';
+	}
 
-	const day_name = exports.days[date.getUTCDay()];
-	const month = exports.months[date.getUTCMonth()];
-	const timestamp = [date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds()]
-		.map(num => String(num).padStart(2, '0'))
-		.join(':');
-	const day = String(date.getUTCDate()).padStart(2, '0');
-	const year = date.getUTCFullYear();
+	const sec = Math.floor(ms / 1000);
+	if(sec === lastSec)return lastStr;
+
+	if(!(date instanceof Date))date = new Date(ms);
 
 	// <day-name>, <day> <month> <year> <hour>:<minute>:<second> GMT
-	return day_name + ', ' + day + ' ' + month + ' ' + year + ' ' + timestamp + ' GMT';
+	const str =
+		exports.days[date.getUTCDay()] + ', ' +
+		TWO_DIGIT[date.getUTCDate()] + ' ' +
+		exports.months[date.getUTCMonth()] + ' ' +
+		date.getUTCFullYear() + ' ' +
+		TWO_DIGIT[date.getUTCHours()] + ':' +
+		TWO_DIGIT[date.getUTCMinutes()] + ':' +
+		TWO_DIGIT[date.getUTCSeconds()] + ' GMT';
+
+	lastSec = sec;
+	lastStr = str;
+	return str;
 };
 
 /**
