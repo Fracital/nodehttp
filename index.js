@@ -399,21 +399,27 @@ class Response extends events {
 			return this;
 		}
 
-		if(!this.head_sent)this.write_head(this[reader.http_impl].status, this.headers);
-		if(typeof data !== 'undefined')this.write(data);
+		var corked = typeof this.socket.cork === 'function';
+		if(corked)this.socket.cork();
+		try{
+			if(!this.head_sent)this.write_head(this[reader.http_impl].status, this.headers);
+			if(typeof data !== 'undefined')this.write(data);
 
-		var res_conn = String(this[reader.http_impl].connection || '').toLowerCase(),
-			req_conn = String(this.request.connection || '').toLowerCase(),
-			keep_alive = res_conn !== 'close' && req_conn !== 'close',
-			is_chunked = String(this[reader.http_impl].transfer_encoding || '').toLowerCase() === 'chunked';
+			var res_conn = String(this[reader.http_impl].connection || '').toLowerCase(),
+				req_conn = String(this.request.connection || '').toLowerCase(),
+				keep_alive = res_conn !== 'close' && req_conn !== 'close',
+				is_chunked = String(this[reader.http_impl].transfer_encoding || '').toLowerCase() === 'chunked';
 
-		if(is_chunked){
-			if(keep_alive)this.socket.write('0\r\n\r\n');
-			else this.socket.end('0\r\n\r\n');
-		}else if(this[reader.http_impl].content_length == null && keep_alive){
-			throw new Error('No content-length specified');
-		}else if(!keep_alive){
-			this.socket.end();
+			if(is_chunked){
+				if(keep_alive)this.socket.write('0\r\n\r\n');
+				else this.socket.end('0\r\n\r\n');
+			}else if(this[reader.http_impl].content_length == null && keep_alive){
+				throw new Error('No content-length specified');
+			}else if(!keep_alive){
+				this.socket.end();
+			}
+		}finally{
+			if(corked)this.socket.uncork();
 		}
 
 		this.body_sent = true;
@@ -722,6 +728,8 @@ class Server extends Router {
 					timeout = null;
 
 				this._sockets.add(socket);
+				// Disable Nagle so multi-write HTTP/1.1 responses do not stall on TCP delayed ACKs.
+				if(socket.setNoDelay)socket.setNoDelay(true);
 
 				var schedule_timeout = () => {
 					if(timeout)clearTimeout(timeout);
